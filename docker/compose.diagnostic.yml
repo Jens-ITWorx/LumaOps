@@ -1,0 +1,9 @@
+# UNSAFE: stop the normal container first and use this override only long enough
+# to identify missing device permissions. Remove it after selecting explicit nodes.
+services:
+  lumaops:
+    privileged: true
+    read_only: false
+    security_opt: !reset []
+    cap_drop: !reset []
+

@@ -1,0 +1,5 @@
+services:
+  lumaops:
+    # Reuse Unraid's built-in bridge so deployments do not consume another
+    # address pool when the Docker daemon has exhausted its default subnets.
+    network_mode: bridge
