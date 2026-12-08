@@ -1,23 +1,23 @@
 # LumaOps
 
-<p align="center"><strong>Local control for the RGB devices you own.</strong></p>
-<p align="center"><a href="#interface-tour">Interface tour</a> · <a href="#what-it-does">Capabilities</a> · <a href="#quick-start">Quick start</a> · <a href="#architecture">Architecture</a> · <a href="#deployment-and-hardware">Deployment</a></p>
+**A self-hosted lighting workspace for the RGB hardware you own.**
 
-LumaOps brings supported RGB hardware into one self-hosted web interface. Manage devices, rooms, groups, scenes, schedules, backups and diagnostics from a browser while the application, SQLite database and hardware engine stay on your Linux or Unraid server. No cloud account is required.
+Discover controllers, organize them by room, and save lighting scenes you can apply or schedule. The web interface, SQLite data, and OpenRGB engine run on your own Linux or Unraid host.
 
-> **Release stage:** 0.1.0 is a release candidate. Start with one device and a low-brightness static colour. Some RGB protocols are reverse engineered; direct hardware control carries a bounded hardware risk.
+[Quick start](#quick-start) · [Hardware setup](#first-hardware-session) · [Deployment](#deployment-and-hardware)
 
-## Interface tour
+![LumaOps scenes with three fictional lighting presets](docs/screenshots/scenes-demo.png)
 
-![LumaOps device inventory populated with synthetic RGB hardware](docs/screenshots/devices-demo.png)
+*The running 0.1.0 release candidate uses the built-in mock connector in this demo.*
 
-*Devices: inspect the inventory and control options before connecting hardware.*
+<details>
+<summary>See the device inventory</summary>
 
-![LumaOps scenes view populated with synthetic lighting scenes](docs/screenshots/scenes-demo.png)
+![LumaOps inventory with two simulated RGB devices](docs/screenshots/devices-demo.png)
 
-*Scenes: organise reusable lighting presets for the devices and rooms you control.*
+</details>
 
-Both images show the actual frontend in test mode with synthetic API responses. They contain no real devices, accounts or operational data; they do not demonstrate hardware compatibility. Some interface labels currently remain in Dutch even when English is selected.
+For your first hardware session, start with one supported device and a low-brightness static colour.
 
 ## What it does
 
@@ -47,7 +47,7 @@ Open `http://SERVER-IP:1223`, sign in with the token you configured, and complet
 
 Discover the explicitly mapped device, confirm its identity and select a low-brightness static colour. Verify the result on the physical device before saving a scene or enabling a schedule. Expand to additional devices only after the first controller behaves as expected.
 
-If nothing appears, inspect device-node permissions and OpenRGB detection before changing container privileges. The screenshots use synthetic responses; they are an interface preview, not a compatibility list. Keep port `6742` private and use the authenticated LumaOps interface for remote control.
+If nothing appears, inspect device-node permissions and OpenRGB detection before changing container privileges. Keep port `6742` private and use the authenticated LumaOps interface for remote control.
 
 ## Architecture
 
