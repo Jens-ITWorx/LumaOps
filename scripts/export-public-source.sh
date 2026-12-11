@@ -28,6 +28,9 @@ git -C "$ROOT_DIR" archive --format=tar HEAD | tar -xf - -C "$OUTPUT_DIR"
 # Production deployment dispatch belongs to the private operations repository.
 rm -f "$OUTPUT_DIR/.gitea/workflows/unraid-deploy.yml"
 rm -f "$OUTPUT_DIR/.gitea/workflows/public-source-sync.yml"
+# The one-off legacy migration override documents private operations tooling.
+rm -f "$OUTPUT_DIR/docker-compose.migration.yml"
+rm -f "$OUTPUT_DIR/docs/LEGACY_DEPLOYMENT_MIGRATION.md"
 
 for forbidden in \
     '.env' '*.pem' '*.key' '*.p12' '*.pfx' '*.db' '*.sqlite' '*.sqlite3' \
@@ -38,8 +41,24 @@ for forbidden in \
     fi
 done
 
-if grep -RIlE --exclude='export-public-source.sh' \
-    '192\.168\.10\.150|NuklearRabbit' "$OUTPUT_DIR" >/dev/null; then
+# Local AI-assistant instructions and session state are never published.
+for forbidden in \
+    'AGENTS.md' 'CLAUDE.md' 'CLAUDE.local.md' 'GEMINI.md' '.cursorrules' \
+    'copilot-instructions.md'; do
+    if find "$OUTPUT_DIR" -type f -name "$forbidden" -print -quit | grep -q .; then
+        echo "AI-assistant file found in public export: $forbidden" >&2
+        exit 1
+    fi
+done
+for forbidden in '.claude' '.codex' '.cursor'; do
+    if find "$OUTPUT_DIR" -type d -name "$forbidden" -print -quit | grep -q .; then
+        echo "AI-assistant directory found in public export: $forbidden" >&2
+        exit 1
+    fi
+done
+
+if grep -RIliE --exclude='export-public-source.sh' \
+    '192\.168\.10\.150|NuklearRabbit|ProjectBrain|Widefrog|io\.itworx' "$OUTPUT_DIR" >/dev/null; then
     echo "Private deployment marker found in public export." >&2
     exit 1
 fi

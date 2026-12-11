@@ -27,9 +27,10 @@ Voeg daarna uitsluitend de benodigde adapter toe:
 
 Adapterindices kunnen na hardware- of kernelwijzigingen veranderen. Controleer i2cdetect -l na een Unraid-update. Voer geen willekeurige i2cset-opdrachten uit; de OpenRGB-detectielogica is de enige hardwarelaag.
 
-## LumaOps op de Widefrog Unraid-host
+## Voorbeeld: Unraid-host met ASUS Aura en Corsair-geheugen
 
-De huidige host gebruikt deze beperkte hardwaretoegang:
+`scripts/unraid-hardware-setup.sh` is geschreven voor deze voorbeeldconfiguratie;
+pas de vendor-/product-ID's en devicenodes aan je eigen inventaris aan:
 
 - `/dev/hidraw0`: ASUSTeK AURA LED Controller `0b05:18f3`;
 - `/dev/i2c-0`: Intel I801 SMBus voor Corsair Vengeance RGB DDR4;

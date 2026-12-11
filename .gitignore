@@ -142,3 +142,15 @@ data/
 logs/
 config/lumaops/
 config/openrgb/
+
+# Local AI-assistant instructions and session state never belong in the source
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+.claude/
+.codex/
+.cursor/
+.cursorrules
+.aider*
+.github/copilot-instructions.md

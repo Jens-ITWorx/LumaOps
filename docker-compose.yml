@@ -14,6 +14,8 @@ services:
       net.unraid.docker.webui: "http://[IP]:[PORT:1223]/"
       net.unraid.docker.icon: "https://gitlab.com/CalcProgrammer1/OpenRGB/-/raw/release_candidate_1.0rc3/qt/org.openrgb.OpenRGB.png"
     restart: unless-stopped
+    mem_limit: 1024m
+    memswap_limit: 1024m
     init: false
     ports:
       - "${WEB_PORT:-1223}:${APP_PORT:-8080}/tcp"
