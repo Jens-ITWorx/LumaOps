@@ -1,12 +1,14 @@
-import { ArrowLeft, Layers3, MemoryStick, Wifi } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { DeviceGroup, DeviceState } from "../api/types";
+import { ledColors, memorySlot } from "../lib/table";
+import { DeviceArt, memoryModules } from "../components/DeviceArt";
+import { Leds } from "../components/LightTable";
 import { DeviceCard } from "../components/DeviceCard";
 import { RgbControlPanel } from "../components/RgbControlPanel";
 import { useToast } from "../components/Toast";
-import { Badge, ErrorPanel, LoadingGrid, PageHeader } from "../components/ui";
+import { ErrorPanel, LoadingGrid, PageHeader } from "../components/ui";
 
 export function DeviceGroupPage() {
   const { groupId = "" } = useParams();
@@ -38,17 +40,15 @@ export function DeviceGroupPage() {
   const disabled = group.online_count === 0 || group.devices.every((device) => device.read_only || device.blocked);
 
   return <>
-    <Link className="back-link" to="/devices"><ArrowLeft size={16} /> Terug naar apparaten</Link>
+    <Link className="back-link" to="/devices">Terug naar apparaten</Link>
     <PageHeader
-      eyebrow="Gegroepeerd apparaat"
       title={group.name}
-      description={`${group.vendor ?? "RAM"} · ${group.module_count} fysieke modules · ${group.led_count} leds`}
+      description={`${group.vendor ?? "RAM"}, ${group.module_count} fysieke modules met samen ${group.led_count} leds`}
     />
-    <div className="detail-status">
-      <Badge tone={group.online ? "success" : "warning"}><Wifi size={13} /> {group.online_count}/{group.module_count} online</Badge>
-      <Badge tone="accent"><Layers3 size={13} /> Als groep bedienbaar</Badge>
-      {group.mixed ? <Badge tone="warning">Gemengde toestand</Badge> : null}
-    </div>
+    {group.devices.length && group.devices.every((device) => device.device_type === "dram")
+      ? <DeviceArt kind="memory" className="detail-art" colors={[]} {...memoryModules(group.devices)} />
+      : <div className="detail-light"><Leds colors={group.devices.flatMap((device) => ledColors(device.online ? device.state : undefined, device.led_count))} /></div>}
+    <p className="detail-status">{group.online_count} van {group.module_count} modules online{group.mixed ? ", verschillend ingesteld" : ""}.</p>
     <div className="detail-grid device-group-overview">
       <RgbControlPanel
         targetKey={group.id}
@@ -60,15 +60,14 @@ export function DeviceGroupPage() {
         onApply={(state) => command.mutate(state)}
       />
       <div className="group-summary">
-        <MemoryStick size={34} />
         <strong>{group.module_count} modules</strong>
         <span>Groepsopdrachten worden afzonderlijk bevestigd en blijvend opgeslagen per fysieke module.</span>
       </div>
     </div>
     <section className="section-block">
-      <div className="section-heading"><div><h2>Individuele RAM-modules</h2><p>Open een module om kleur, effect en overige mogelijkheden uitsluitend daarop toe te passen.</p></div></div>
-      <div className="grid grid--devices">
-        {group.devices.map((device, index) => <DeviceCard device={device} moduleLabel={`RAM-module ${index + 1} · ${moduleAddress(device.location)}`} key={device.id} />)}
+      <div className="section-heading"><div><h2>Modules</h2><p>Open een module om kleur, effect en overige mogelijkheden uitsluitend daarop toe te passen.</p></div></div>
+      <div className="devices">
+        {group.devices.map((device, index) => <DeviceCard device={device} moduleLabel={`${memorySlot(device.location) ? `Slot ${memorySlot(device.location)}` : `Module ${index + 1}`}, ${moduleAddress(device.location)}`} key={device.id} />)}
       </div>
     </section>
   </>;

@@ -1,0 +1,233 @@
+/* The table, its controls, scenes as pictures of it, and the sign-in screen. */
+
+.light { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 25vw, 360px); gap: 36px; align-items: stretch; }
+.table { --aside: minmax(196px, 0.22fr); display: grid; grid-template-columns: var(--aside) minmax(0, 1fr); gap: 26px var(--gap); min-height: 420px; user-select: none; }
+.table--plain { grid-template-columns: minmax(0, 1fr); }
+.part { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; min-width: 0; }
+.part__caption { position: relative; z-index: 2; display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 0; border: 0; background: none; font-size: 14px; line-height: 20px; text-align: left; white-space: nowrap; }
+.part__caption span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.part__caption em { color: var(--ink-2); }
+/* A normal count is only worth reading when you look at that part. */
+.part__caption em[data-quiet] { opacity: 0; transition: opacity 0.15s; }
+.part:hover em[data-quiet], .part:focus-within em[data-quiet], .part:has([aria-pressed="true"]) em[data-quiet] { opacity: 1; }
+.part { grid-template-columns: minmax(0, 1fr); }
+.sticks { min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: clamp(12px, 1.4vw, 22px); }
+/* Each module stands in its slot; the slot name sits on the board below it. */
+.stick { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-width: 0; }
+/* The module seen from above in its slot: a latch at each end, the heat spreader around the light bar. */
+.stick__socket { position: relative; display: grid; min-height: 0; padding: 13px 0; }
+.stick__socket::before { content: ""; position: absolute; inset: 4px 22%; border-radius: 4px; background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.stick__latch { position: absolute; top: 0; left: 50%; width: 74%; height: 7px; translate: -50% 0; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, var(--table)); }
+.stick__latch--end { top: auto; bottom: 0; }
+.part__leds--stick::before { content: ""; position: absolute; inset: -4px -5px; border-radius: 17px; background: var(--surface); box-shadow: 0 0 0 1px var(--rule-strong), 0 2px 8px rgb(10 20 30 / 0.08); }
+.stick__slot { position: relative; min-height: 14px; padding-top: 2px; color: var(--ink-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 12px; text-align: center; }
+.board { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-width: 0; }
+.board .part { grid-template-rows: auto clamp(44px, 9.5vh, 92px); }
+.board__small .part { grid-template-rows: auto clamp(76px, 15vh, 140px); }
+/* A strip is plugged into the board: its connector carries the number of the header on the drawing. */
+.part__plug { position: absolute; left: -24px; top: 50%; z-index: 2; display: grid; place-items: center; width: 18px; height: 22px; margin-top: -11px; border-radius: 5px 2px 2px 5px; background: color-mix(in srgb, var(--ink) 12%, var(--table)); color: var(--ink-2); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.board__small { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px var(--gap); }
+.part__leds { position: relative; min-height: 36px; cursor: pointer; border-radius: 14px; touch-action: pan-y; }
+.part__leds--stick { touch-action: pan-x; }
+.part__leds:focus-visible { outline: none; }
+.part__leds::after { content: ""; position: absolute; inset: -6px; z-index: 1; border: 2px solid transparent; border-radius: 20px; pointer-events: none; transition: border-color 0.15s; }
+.part__leds:hover::after { border-color: var(--rule-strong); }
+.part__leds--selected::after, .part__leds:focus-visible::after { border-color: var(--ink); }
+/* Small parts that are a recognisable object are drawn as that object, with their leds where they sit. */
+.part__leds--art { justify-self: start; height: 100%; aspect-ratio: 200 / 124; border-radius: 12px; }
+.part__leds--art .device-art { position: absolute; inset: 0; }
+/* An effect picks its own colours on the hardware: the tube shows that light moves, not which. */
+.part__leds--effect .leds__cells i, .part__leds--effect .leds__haze i { background: transparent; }
+.part__leds--effect .leds__cells { background: linear-gradient(90deg, #ffb45e, #ff2d6f, #c41cff, #0a7cff, #00d0c8, #37e000, #ffb45e) 0 0 / 200% 100%; opacity: 0.8; animation: drift 9s linear infinite; }
+.part__leds--effect .leds--v .leds__cells { background: linear-gradient(180deg, #ffb45e, #ff2d6f, #c41cff, #0a7cff, #00d0c8, #37e000, #ffb45e) 0 0 / 100% 200%; animation-name: drift-v; }
+@keyframes drift { to { background-position: -200% 0; } }
+@keyframes drift-v { to { background-position: 0 -200%; } }
+
+/* A light tube: an opal housing, leds that run into each other behind the diffuser, and what spills out. */
+.leds { position: absolute; inset: 0; display: block; border-radius: 14px; --soft: 9px; }
+.leds--dense { --soft: 3px; }
+.leds__tube { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: var(--off); box-shadow: 0 0 0 1px var(--rule), 0 1px 2px rgb(10 20 30 / 0.08); }
+.leds__tube::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgb(255 255 255 / 0.14), transparent 40%, rgb(0 0 0 / 0.05)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22); pointer-events: none; }
+.leds--v .leds__tube::after { background: linear-gradient(90deg, rgb(255 255 255 / 0.14), transparent 40%, rgb(0 0 0 / 0.05)); }
+.leds__cells, .leds__haze { position: absolute; display: flex; }
+.leds__cells { inset: calc(var(--soft) * -1); filter: blur(var(--soft)); }
+.leds--v .leds__cells, .leds--v .leds__haze { flex-direction: column; }
+.leds__cells i, .leds__haze i { flex: 1 1 0; min-width: 0; min-height: 0; transition: background-color 0.45s; transition-delay: calc(var(--n) * var(--step)); }
+.leds__cells i { background: radial-gradient(circle closest-side, rgb(255 255 255 / 0.4), transparent) var(--c, transparent); }
+.leds--dense .leds__cells i { background-image: none; }
+.leds__haze { inset: 10px -6px -14px; filter: blur(34px) saturate(1.3); opacity: var(--glow); pointer-events: none; }
+.leds__haze i { background-color: var(--c, transparent); }
+/* Off: the leds are still there, as points behind the glass. */
+.leds--dark .leds__cells { inset: 0; filter: none; }
+.leds--dark .leds__cells i { background: radial-gradient(circle, var(--dot) 1.5px, transparent 2.2px); }
+.leds--dark .leds__tube { box-shadow: inset 0 1px 3px rgb(10 20 30 / 0.07), 0 0 0 1px var(--rule); }
+.leds--dark .leds__tube::after { display: none; }
+/* Under the finger light follows at once; afterwards it runs led by led. */
+.table:active .leds i, .light:has(.panel:active) .leds i { transition: none; }
+
+/* The control panel beside the table: what is chosen, then what it gets. */
+.panel { position: sticky; top: 12px; z-index: 2; display: flex; flex-direction: column; gap: 18px; align-self: start; max-height: calc(100dvh - 108px); padding: 22px 22px 20px; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; background: var(--surface); box-shadow: var(--lifted); scrollbar-width: thin; }
+.panel__title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.power { position: relative; flex: 0 0 auto; width: 46px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--ink) 16%, transparent); transition: background-color 0.18s; }
+.power i { position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 1px 3px rgb(10 20 30 / 0.3); transition: translate 0.18s; }
+.power[aria-checked="true"] { background: var(--ink); }
+.power[aria-checked="true"] i { translate: 18px 0; }
+.power:disabled { opacity: 0.4; cursor: not-allowed; }
+.panel__who h2 { overflow: hidden; font-size: 22px; letter-spacing: -0.025em; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.panel__who p { min-height: 21px; margin-top: 2px; color: var(--ink-2); font-size: 14px; }
+.panel__who a { margin-left: 6px; color: var(--ink); font-weight: 600; }
+.panel__who a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.panel__section { display: grid; gap: 12px; }
+.panel__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.panel__head h3 { font-size: 14px; font-weight: 620; letter-spacing: 0; }
+.panel__value, .panel__hint { overflow: hidden; color: var(--ink-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.panel__link { padding: 0; border: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 600; }
+.panel__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.panel__actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; margin-top: auto; padding-top: 4px; }
+.panel__actions .button { padding: 0 14px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 11px 0 7px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); font-size: 14px; font-weight: 540; white-space: nowrap; transition: background-color 0.15s, box-shadow 0.15s; }
+.chip:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.chip[aria-pressed="true"] { background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink); }
+.chip:disabled { color: var(--ink-2); opacity: 0.55; cursor: not-allowed; }
+.chip__light { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); }
+.chip__light--off { background: radial-gradient(circle, var(--dot) 1.5px, transparent 2px) 0 0 / 6px 6px, var(--off); }
+
+.swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.swatches--recent { margin-top: -2px; }
+.swatches--recent .swatch { height: 22px; }
+.swatch { position: relative; height: 28px; padding: 0; border: 0; border-radius: 9px; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 1px 2px rgb(16 28 40 / 0.08); transition: scale 0.12s, box-shadow 0.15s; }
+.swatch:hover:not(:disabled) { scale: 1.08; }
+.swatch:disabled { opacity: 0.4; cursor: not-allowed; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.tune { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.exact { display: grid; grid-template-columns: 34px 88px; gap: 6px; }
+.exact .input { min-height: 34px; padding: 4px 8px; font-size: 14px; text-align: center; }
+.exact__pick { position: relative; display: block; height: 34px; border-radius: 9px; background: conic-gradient(from 90deg, #ff1f1f, #ffee00, #37e000, #00dfc8, #0a7cff, #c41cff, #ff1f1f); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); cursor: pointer; overflow: hidden; }
+.exact__pick::after { content: ""; position: absolute; inset: 8px; border-radius: 5px; background: var(--c); box-shadow: 0 0 0 2px var(--surface); }
+.exact__pick:has(input:disabled) { opacity: 0.4; cursor: not-allowed; }
+.exact__pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.exact__pick:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.exact__hex { font-variant-ligatures: none; letter-spacing: 0.02em; text-transform: uppercase; }
+.exact__hex::placeholder { text-transform: none; letter-spacing: 0; }
+.slider--pace { --track: linear-gradient(90deg, var(--off), color-mix(in srgb, var(--ink) 55%, transparent)); margin-top: 2px; }
+.slider--pace i { --at: var(--ink); }
+.tool__label { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; font-size: 14px; line-height: 20px; }
+.tool__label span { font-weight: 600; }
+.tool__label output { color: var(--ink-2); }
+.slider { position: relative; height: 34px; cursor: pointer; touch-action: none; }
+.slider::before { content: ""; position: absolute; inset: 11px 0; border-radius: 6px; background: var(--track); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+.slider i { position: absolute; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 4px solid #fff; border-radius: 13px; background: var(--at, #fff); box-shadow: 0 0 0 1px rgb(10 20 30 / 0.14), 0 2px 6px rgb(10 20 30 / 0.24); pointer-events: none; transition: scale 0.12s; }
+.slider:active i { scale: 1.14; }
+.slider[aria-disabled] { opacity: 0.35; cursor: not-allowed; }
+.slider--color { --track: linear-gradient(90deg, #ffb45e 0, #ffe3c2 5%, #fff 10%, #dbe8ff 15%, #ff1f1f 15.1%, #ff9a00 26%, #ffee00 33%, #37e000 45%, #00dfc8 57%, #0a7cff 69%, #4b2bff 78%, #c41cff 88%, #ff1c6b 100%); }
+.slider--level { --track: linear-gradient(90deg, var(--off), var(--full)); }
+
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 36px 28px; }
+.scene { min-width: 0; }
+.scene__light { display: block; width: 100%; padding: 22px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: var(--raised); transition: box-shadow 0.2s, translate 0.2s; }
+.scene__light:hover:not(:disabled) { box-shadow: var(--lifted); translate: 0 -3px; }
+.scene__light:disabled { cursor: not-allowed; }
+.mini { display: grid; grid-template-columns: 0.3fr 1fr; gap: 16px; height: 150px; }
+.mini--plain { grid-template-columns: 1fr; }
+/* Scenes glow as well, softly: each bar lights the sheet below it. */
+.mini { isolation: isolate; }
+.mini i::after { content: ""; position: absolute; inset: 4px 2px -7px; z-index: -1; border-radius: inherit; background: inherit; filter: blur(9px); opacity: calc(var(--glow) * 0.8); }
+.mini i { position: relative; flex: 1; border-radius: 6px; background: var(--off); box-shadow: inset 0 1px rgb(255 255 255 / 0.4), inset 0 0 0 1px rgb(0 0 0 / 0.05); }
+.mini__sticks, .mini__small { display: flex; gap: 6px; }
+.mini__board { display: flex; flex-direction: column; gap: 12px; }
+.mini__small { flex: 1; gap: 12px; }
+.scene--applying .mini { animation: busy 0.6s ease-in-out infinite alternate; }
+.scene__text { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.scene__text > div { min-width: 0; }
+.scene__text h2 { font-size: 17px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.scene__text p { margin-top: 2px; color: var(--ink-2); font-size: 14px; }
+
+.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px; }
+.device { display: block; min-width: 0; padding: 22px; border-radius: 18px; background: var(--surface); box-shadow: var(--raised); transition: box-shadow 0.2s, translate 0.2s; }
+.device:hover { box-shadow: var(--lifted); translate: 0 -3px; }
+.device .leds { position: relative; height: 40px; margin-bottom: 20px; border-radius: 10px; }
+.device .device-art { height: 96px; margin: -4px 0 16px; }
+.detail-art { height: clamp(150px, 22vh, 220px); margin-bottom: 22px; }
+/* On a detail page the drawing lines up with the title instead of floating in the middle. */
+.detail-art .art { width: auto; max-width: 100%; }
+
+/* Hardware outlines: quiet lines on the table, the light is what stands out. */
+.device-art { display: block; min-width: 0; }
+.art { display: block; width: 100%; height: 100%; overflow: visible; }
+.art__body { fill: var(--surface); stroke: var(--rule-strong); stroke-width: 1.2; }
+.art__part { fill: var(--off); stroke: var(--rule-strong); stroke-width: 1; }
+.art__line { fill: none; stroke: var(--rule-strong); stroke-width: 1; }
+.art__pcb { fill: color-mix(in srgb, var(--ink) 10%, transparent); }
+.art__pins { stroke: color-mix(in srgb, var(--ink) 28%, transparent); stroke-width: 1.4; }
+.art__diffuser { fill: var(--off); stroke: var(--rule-strong); stroke-width: 1; }
+.art__text { fill: var(--ink-2); font-size: 10px; font-weight: 600; }
+.art__text--header { font-size: 9px; font-weight: 700; }
+.art__glow { opacity: var(--glow); }
+.device-art--dim .art { opacity: 0.55; }
+.device strong { display: block; overflow: hidden; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
+.device > span:last-child { color: var(--ink-2); font-size: 14px; }
+.detail-light { position: relative; height: 64px; margin-bottom: 26px; }
+.detail-status { position: relative; margin-bottom: 36px; color: var(--ink-2); }
+
+.splash { min-height: 100dvh; display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); padding: var(--gutter); overflow: hidden; }
+.splash__card { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 40px; padding: clamp(28px, 4vw, 48px); border-radius: 28px; background: var(--surface); box-shadow: var(--lifted); animation: rise 0.5s ease-out both; }
+.splash__brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 680; font-stretch: 108%; letter-spacing: -0.025em; }
+.mark--splash { width: 34px; height: 16px; box-shadow: none; }
+.mark--splash i:nth-child(1) { background: #ffb45e; } .mark--splash i:nth-child(2) { background: #ff2d6f; } .mark--splash i:nth-child(3) { background: #c41cff; } .mark--splash i:nth-child(4) { background: #0a7cff; } .mark--splash i:nth-child(5) { background: #00d0c8; }
+.splash__intro { margin-top: auto; }
+.splash h1 { font-size: clamp(34px, 3.4vw, 46px); font-weight: 650; font-stretch: 108%; letter-spacing: -0.035em; line-height: 1.05; }
+.splash__intro p { max-width: 34ch; margin-top: 14px; color: var(--ink-2); font-size: 16px; }
+.splash__go { display: grid; }
+.splash__sso { width: 100%; min-height: 52px; font-size: 16px; }
+.splash__foot { color: var(--ink-2); font-size: 13px; }
+.splash__light { position: relative; display: grid; place-items: center; min-width: 0; }
+.splash__art { width: 100%; height: 100%; max-height: calc(100dvh - 2 * var(--gutter)); overflow: visible; }
+.splash__glow { opacity: calc(var(--glow) * 0.95); }
+.splash__notice { margin-bottom: 16px; font-weight: 600; color: var(--stop); }
+.splash__fallback { margin-top: 4px; }
+.splash__fallback summary { display: flex; align-items: center; justify-content: center; min-height: 44px; color: var(--ink-2); font-size: 15px; cursor: pointer; list-style: none; }
+.splash__fallback summary::-webkit-details-marker { display: none; }
+.splash__fallback summary:hover { color: var(--ink); }
+.splash__token { display: grid; gap: 8px; }
+.splash__token label { font-size: 14px; font-weight: 600; }
+.splash__token input { width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.splash__token input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ink); }
+.login-error { color: var(--stop); font-weight: 600; }
+.app-loading { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; color: var(--ink-2); text-align: center; }
+.app-loading h1 { color: var(--ink); }
+
+@media (max-height: 780px) and (min-width: 901px) {
+  .light { gap: 26px; }
+  .board { gap: 12px; }
+  .part { gap: 8px; }
+  .table { min-height: 340px; }
+  .panel { gap: 14px; padding-block: 16px 14px; max-height: calc(100dvh - 86px); }
+  .panel__section { gap: 9px; }
+  .chip { min-height: 30px; }
+  .swatches { gap: 6px; }
+  .swatch { height: 24px; }
+  .panel__who h2 { font-size: 20px; }
+}
+@media (max-width: 1180px) {
+  .light { gap: 24px; }
+  :root { --aside: minmax(150px, 0.22fr); }
+}
+@media (max-width: 900px) {
+  .page--light { padding: 6px 0 0; }
+  .table, .splash { grid-template-columns: minmax(0, 1fr); }
+  .splash { grid-template-rows: auto minmax(0, 1fr); align-content: start; gap: 18px; }
+  .splash__light { order: -1; height: 34dvh; }
+  .splash__card { gap: 28px; border-radius: 22px; }
+  .light { grid-template-columns: minmax(0, 1fr); }
+  .table { align-content: start; gap: 34px; }
+  .sticks { height: 170px; }
+  .board { justify-content: start; gap: 30px; }
+  .board .part { grid-template-rows: auto 48px; }
+  .board__small { gap: 30px; }
+  .panel { position: static; max-height: none; overflow: visible; margin: 0 -6px; padding: 20px 18px; }
+  .panel__actions .button { min-height: 44px; }
+  .panel__hint { display: none; }
+  .swatch { height: 36px; }
+}

@@ -11,6 +11,7 @@ from .connectors.openrgb import OpenRGBAdapter
 from .connectors.registry import ConnectorRegistry
 from .database import Database
 from .events import EventBus
+from .oidc import OidcClient
 from .repository import Repository
 from .secrets import SecretStore
 from .services.automations import AutomationService
@@ -31,6 +32,7 @@ class AppContext:
     repository: Repository
     secrets: SecretStore
     auth: AuthManager
+    oidc: OidcClient
     events: EventBus
     registry: ConnectorRegistry
     inventory: InventoryService
@@ -80,12 +82,14 @@ def build_context(settings: Settings) -> AppContext:
     scenes = SceneService(database, commands, inventory, resources)
     automations = AutomationService(database, commands, scenes)
     health = HealthService(settings, database, registry)
+    auth = AuthManager(settings)
     return AppContext(
         settings=settings,
         database=database,
         repository=Repository(database),
         secrets=SecretStore(settings),
-        auth=AuthManager(settings),
+        auth=auth,
+        oidc=OidcClient(settings, auth),
         events=events,
         registry=registry,
         inventory=inventory,

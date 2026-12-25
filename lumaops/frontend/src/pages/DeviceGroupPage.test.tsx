@@ -18,7 +18,7 @@ const modes = [
 const modules = [0, 1, 2, 3].map((index) => ({
   id: `ram-${index}`, connector_id: "openrgb-local", external_id: `ram-${index}`, fingerprint: `ram-${index}`,
   source: "openrgb", device_type: "dram", owner: "openrgb", name: "Corsair Vengeance RGB Pro SL DDR4", alias: null,
-  vendor: "Corsair", model: "Corsair DRAM RGB Device", serial: null, location: `I2C: SMBus, address 0x5${8 + index}`,
+  vendor: "Corsair", model: "Corsair DRAM RGB Device", serial: null, location: `I2C: SMBus, address 0x${(0x58 + index).toString(16)}`,
   ip_address: null, firmware_version: null, controller_index: index, capabilities: { ...capabilities, max_leds: 10 },
   state: { power: true, colors: Array.from({ length: 10 }, () => ({ red: 86, green: 96, blue: 255 })), mode: "Custom", mode_index: 1 },
   zones: [], modes, metadata: {}, led_count: 10, online: true, hidden: false, favorite: false, exclude_global: false,
@@ -45,7 +45,7 @@ describe("DeviceGroupPage", () => {
     renderApp(<Routes><Route path="/device-groups/:groupId" element={<DeviceGroupPage />} /></Routes>, "/device-groups/dram-family");
 
     expect(await screen.findByText("4 fysieke modules", { exact: false })).toBeInTheDocument();
-    expect(screen.getAllByText(/RAM-module [1-4]/)).toHaveLength(4);
+    expect(screen.getAllByText(/^Slot [AB][12], 0X5/)).toHaveLength(4);
     const color = screen.getByRole("textbox", { name: "Kleur 1" });
     await user.clear(color);
     await user.type(color, "#2244aa");

@@ -34,3 +34,29 @@ test("requires the admin token before rendering protected content", async () => 
 
   await waitFor(() => expect(screen.getByText("protected content")).toBeInTheDocument());
 });
+
+test("offers Authentik first and keeps the admin token as emergency access", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    jsonResponse({ auth_enabled: true, authenticated: false, user: null, sso: { enabled: true, provider: "Authentik" } }),
+  );
+  const user = userEvent.setup();
+  renderApp(<AuthGate><div>protected content</div></AuthGate>);
+
+  const sso = await screen.findByRole("link", { name: /Aanmelden met Authentik/ });
+  expect(sso).toHaveAttribute("href", expect.stringMatching(/^\/api\/v1\/auth\/oidc\/start\?next=%2F/));
+  expect(screen.getByLabelText("Beheertoken")).not.toBeVisible();
+  await user.click(screen.getByText("Noodtoegang met beheertoken"));
+  expect(screen.getByLabelText("Beheertoken")).toBeVisible();
+  expect(screen.queryByText("protected content")).not.toBeInTheDocument();
+});
+
+test("explains a refused Authentik login and clears the reason from the address bar", async () => {
+  window.history.replaceState(null, "", "/?aanmelden=geweigerd");
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    jsonResponse({ auth_enabled: true, authenticated: false, user: null, sso: { enabled: true, provider: "Authentik" } }),
+  );
+  renderApp(<AuthGate><div>protected content</div></AuthGate>);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("geen toegang tot LumaOps");
+  expect(window.location.search).toBe("");
+});

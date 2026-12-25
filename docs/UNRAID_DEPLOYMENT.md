@@ -57,3 +57,10 @@ Login staat standaard aan en vereist een unieke `LUMAOPS_ADMIN_TOKEN` van minste
 `SECURE_COOKIES=false`; zet dit op `true` achter HTTPS. Zet bij internettoegang ook
 `EXTERNAL_ACCESS=true` en voeg alleen bekende proxyadressen toe aan
 `TRUSTED_PROXIES`. Publiceer LumaOps nooit rechtstreeks zonder TLS.
+
+Aanmelden via Authentik (OIDC) is optioneel. Maak in Authentik een vertrouwelijke
+OAuth2/OpenID-provider met redirect-URI `<LumaOps-URL>/api/v1/auth/oidc/callback`
+(strict), scopes `openid email profile`, en koppel de applicatie aan een groep. Vul
+daarna `OIDC_ISSUER` (`https://<authentik>/application/o/<slug>/`), `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` en `OIDC_ALLOWED_GROUPS` in. Alleen leden van
+die groepen krijgen een sessie; de beheertoken blijft werken als noodtoegang.

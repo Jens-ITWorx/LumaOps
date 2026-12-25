@@ -18,7 +18,8 @@ function resolve(theme: Theme): "light" | "dark" {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem("lumaops.theme");
-    return saved === "light" || saved === "dark" ? saved : "system";
+    // The light table is the identity; the night table is a choice, not a default.
+    return saved === "dark" || saved === "system" ? saved : "light";
   });
   const [resolved, setResolved] = useState(() => resolve(theme));
 

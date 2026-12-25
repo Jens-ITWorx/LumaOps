@@ -1,19 +1,25 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Camera, Copy, Download, Eye, Pencil, Play, Plus, Sparkles, Trash2, Upload } from "lucide-react";
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { Page, Scene, SceneApplyResult } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SceneEditor } from "../components/SceneEditor";
 import { useToast } from "../components/Toast";
-import { Badge, Button, Card, EmptyState, ErrorPanel, Field, Input, LoadingGrid, PageHeader } from "../components/ui";
+import { TableMini } from "../components/LightTable";
+import { SceneNameDialog } from "../components/SceneNameDialog";
+import { Button, Card, EmptyState, ErrorPanel, Field, Input, LoadingGrid, Menu, MenuItem, PageHeader } from "../components/ui";
+import { formatRelative } from "../lib/format";
+import { useInventory, useSystemQuery } from "../lib/inventory";
+import { buildTable, sceneColors } from "../lib/table";
 import { useI18n } from "../lib/i18n";
-import { formatDate } from "../lib/utils";
+import { cn } from "../lib/utils";
 
 interface ScenePreview {
   scene: Scene;
   deviceCount: number;
 }
+
+const COLOR_DETAIL_LIMIT = 60;
 
 export function ScenesPage() {
   const { text } = useI18n();
@@ -26,15 +32,20 @@ export function ScenesPage() {
   const [preview, setPreview] = useState<ScenePreview | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const query = useQuery({ queryKey: ["scenes"], queryFn: () => api<Page<Scene>>("/api/v1/scenes?limit=200") });
+  const system = useSystemQuery();
+  const { devices } = useInventory();
+  const layout = useMemo(() => buildTable(devices), [devices]);
+  const scenes = query.data?.items ?? [];
+  const details = useQueries({ queries: scenes.slice(0, COLOR_DETAIL_LIMIT).map((scene) => ({ queryKey: ["scene", scene.id], queryFn: () => api<Scene>(`/api/v1/scenes/${scene.id}`), staleTime: 60_000 })) });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["scenes"] });
-  const captureMutation = useMutation({ mutationFn: (name: string) => api<Scene>("/api/v1/scenes/capture", { method: "POST", body: JSON.stringify({ name }) }), onSuccess: () => { notify(text("Huidige toestand als scène vastgelegd.", "Current state captured as a scene.")); setCapture(false); refresh(); }, onError: (error) => notify(error instanceof Error ? error.message : text("Vastleggen mislukt.", "Capture failed."), "danger") });
   const createMutation = useMutation({ mutationFn: (name: string) => api<Scene>("/api/v1/scenes", { method: "POST", body: JSON.stringify({ name, items: [] }) }), onSuccess: (scene) => { notify(text("Lege scène gemaakt.", "Empty scene created.")); setCreateEmpty(false); setEditingId(scene.id); refresh(); }, onError: (error) => notify(error instanceof Error ? error.message : text("Aanmaken mislukt.", "Create failed."), "danger") });
   const duplicate = useMutation({ mutationFn: (id: string) => api<Scene>(`/api/v1/scenes/${id}/duplicate`, { method: "POST", body: JSON.stringify({}) }), onSuccess: () => { notify(text("Scène gedupliceerd.", "Scene duplicated.")); refresh(); }, onError: (error) => notify(error instanceof Error ? error.message : text("Dupliceren mislukt.", "Duplicate failed."), "danger") });
   const importScene = useMutation({ mutationFn: (payload: unknown) => api<Scene>("/api/v1/scenes/import", { method: "POST", body: JSON.stringify(payload) }), onSuccess: () => { notify(text("Scène geïmporteerd.", "Scene imported.")); refresh(); }, onError: (error) => notify(error instanceof Error ? error.message : text("Importeren mislukt.", "Import failed."), "danger") });
   const apply = useMutation({
     mutationFn: (id: string) => api<SceneApplyResult>(`/api/v1/scenes/${id}/apply`, { method: "POST", body: JSON.stringify({ rollback_on_failure: true }) }),
     onSuccess: (result) => {
-      const summary = text(`${result.applied.length} toegepast, ${result.skipped.length} overgeslagen, ${result.failed.length} mislukt.`, `${result.applied.length} applied, ${result.skipped.length} skipped, ${result.failed.length} failed.`);
+      const clean = !result.failed.length && !result.skipped.length;
+      const summary = clean ? text("Scène gestart.", "Scene started.") : `${result.applied.length} toegepast, ${result.skipped.length} overgeslagen, ${result.failed.length} mislukt${result.rolled_back.length ? `, ${result.rolled_back.length} teruggedraaid` : ""}.`;
       notify(summary, result.status === "succeeded" ? "success" : "danger");
       setPreview(null);
       void queryClient.invalidateQueries();
@@ -51,17 +62,53 @@ export function ScenesPage() {
     onSuccess: () => { notify(text("Scène verwijderd.", "Scene deleted.")); setDeleteScene(null); refresh(); },
     onError: (error) => notify(error instanceof Error ? error.message : text("Verwijderen mislukt.", "Delete failed."), "danger"),
   });
-  const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const name = new FormData(event.currentTarget).get("name"); if (typeof name === "string") captureMutation.mutate(name); };
   const submitEmpty = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const name = new FormData(event.currentTarget).get("name"); if (typeof name === "string") createMutation.mutate(name); };
   const onImport = async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; try { importScene.mutate(JSON.parse(await file.text()) as unknown); } catch { notify(text("Dit bestand bevat geen geldige JSON.", "This file does not contain valid JSON."), "danger"); } };
+  const stopped = Boolean(system.data?.emergency_stop);
+  const activeId = system.data?.active_scene?.id;
 
   return <>
-    <PageHeader eyebrow={text("LumaOps-scènelaag", "LumaOps scene layer")} title={text("Scènes", "Scenes")} description={text("Leg toestanden over apparaten en groepen vast met preview, rapportage en best-effort rollback.", "Capture state across devices and groups with preview, reporting, and best-effort rollback.")} actions={<><input ref={importInput} className="visually-hidden" type="file" accept="application/json,.json" onChange={(event) => void onImport(event)} aria-label={text("Scènebestand importeren", "Import scene file")} /><Button variant="ghost" onClick={() => importInput.current?.click()} busy={importScene.isPending}><Upload size={16} /> {text("Importeren", "Import")}</Button><Button variant="secondary" onClick={() => setCreateEmpty(true)}><Plus size={16} /> {text("Lege scène", "Empty scene")}</Button><Button onClick={() => setCapture(true)}><Camera size={16} /> {text("Huidige toestand vastleggen", "Capture current state")}</Button></>} />
+    <PageHeader
+      title={text("Scènes", "Scenes")}
+      description={scenes.length ? text("Klik op een scène om dat licht terug te halen.", "Click a scene to bring its light back.") : undefined}
+      actions={<>
+        <Menu label={text("Meer", "More")} name={text("Meer manieren om een scène te maken", "More ways to create a scene")}>
+          <MenuItem onClick={() => setCreateEmpty(true)}>{text("Lege scène maken", "Create empty scene")}</MenuItem>
+          <MenuItem onClick={() => importInput.current?.click()} disabled={importScene.isPending}>{text("Scène importeren", "Import scene")}</MenuItem>
+        </Menu>
+        {scenes.length ? <Button onClick={() => setCapture(true)}>{text("Bewaar wat nu brandt", "Save the current light")}</Button> : null}
+        <input ref={importInput} className="sr-only" tabIndex={-1} type="file" accept="application/json,.json" onChange={(event) => void onImport(event)} aria-label={text("Scènebestand importeren", "Import scene file")} />
+      </>}
+    />
     {editingId ? <SceneEditor sceneId={editingId} onClose={() => setEditingId(null)} /> : null}
-    {capture ? <Card className="inline-form"><form onSubmit={submit}><Field label={text("Naam voor de scène", "Scene name")}><Input required name="name" autoFocus placeholder={text("Bijvoorbeeld Avondrust", "For example Evening calm")} /></Field><div className="form-actions"><Button type="button" variant="ghost" onClick={() => setCapture(false)}>{text("Annuleren", "Cancel")}</Button><Button type="submit" busy={captureMutation.isPending}>{text("Vastleggen", "Capture")}</Button></div></form></Card> : null}
-    {createEmpty ? <Card className="inline-form"><form onSubmit={submitEmpty}><Field label={text("Naam voor de lege scène", "Empty scene name")}><Input required name="name" autoFocus placeholder={text("Bijvoorbeeld Filmavond", "For example Movie night")} /></Field><div className="form-actions"><Button type="button" variant="ghost" onClick={() => setCreateEmpty(false)}>{text("Annuleren", "Cancel")}</Button><Button type="submit" busy={createMutation.isPending}>{text("Maken", "Create")}</Button></div></form></Card> : null}
-    {query.isLoading ? <LoadingGrid /> : query.error ? <ErrorPanel error={query.error} retry={() => void query.refetch()} /> : !query.data?.items.length ? <EmptyState icon={Sparkles} title={text("Nog geen scènes", "No scenes yet")} description={text("Leg de huidige toestand van je online apparaten vast als eerste scène.", "Capture the current state of your online devices as your first scene.")} action={<Button onClick={() => setCapture(true)}>{text("Toestand vastleggen", "Capture state")}</Button>} /> : <div className="grid grid--scenes">{query.data.items.map((scene, index) => <Card key={scene.id} className="scene-tile"><div className={`scene-tile__visual scene-gradient--${index % 4}`}><Sparkles size={28} /><Badge tone="accent">v{scene.version}</Badge></div><div className="scene-tile__content"><div><h2>{scene.name}</h2><p>{scene.description || text(`${scene.item_count ?? 0} doeltoestanden`, `${scene.item_count ?? 0} target states`)}</p></div><dl><div><dt>{text("Laatst toegepast", "Last applied")}</dt><dd>{formatDate(scene.last_applied_at)}</dd></div><div><dt>{text("Rollback", "Rollback")}</dt><dd>{text("Ingeschakeld", "Enabled")}</dd></div></dl><div className="scene-tile__actions"><Button onClick={() => apply.mutate(scene.id)} busy={apply.isPending}><Play size={15} /> {text("Start", "Run")}</Button><Button variant="ghost" title={text("Preview", "Preview")} aria-label={text(`Preview van ${scene.name}`, `Preview ${scene.name}`)} busy={inspect.isPending} onClick={() => inspect.mutate(scene)}><Eye size={16} /></Button><Button variant="ghost" title={text("Bewerken", "Edit")} aria-label={text(`${scene.name} bewerken`, `Edit ${scene.name}`)} onClick={() => setEditingId(scene.id)}><Pencil size={16} /></Button><Button variant="ghost" title={text("Dupliceren", "Duplicate")} aria-label={text(`${scene.name} dupliceren`, `Duplicate ${scene.name}`)} onClick={() => duplicate.mutate(scene.id)} busy={duplicate.isPending}><Copy size={16} /></Button><a className="button button--ghost" href={`/api/v1/scenes/${scene.id}/export`} title={text("Exporteren", "Export")} aria-label={text("Scène exporteren", "Export scene")}><Download size={16} /></a><Button variant="ghost" title={text("Verwijderen", "Delete")} aria-label={text(`${scene.name} verwijderen`, `Delete ${scene.name}`)} onClick={() => setDeleteScene(scene)}><Trash2 size={16} /></Button></div></div></Card>)}</div>}
+    {createEmpty ? <Card className="sheet"><form onSubmit={submitEmpty}><Field label={text("Naam voor de lege scène", "Empty scene name")}><Input required name="name" autoFocus placeholder={text("Bijvoorbeeld Filmavond", "For example Movie night")} /></Field><div className="form-actions"><Button type="button" variant="ghost" onClick={() => setCreateEmpty(false)}>{text("Annuleren", "Cancel")}</Button><Button type="submit" busy={createMutation.isPending}>{text("Maken", "Create")}</Button></div></form></Card> : null}
+    {query.isLoading ? <LoadingGrid /> : query.error ? <ErrorPanel error={query.error} retry={() => void query.refetch()} /> : !scenes.length ? <EmptyState title={text("Nog geen scènes", "No scenes yet")} description={text("Zet het licht zoals je het wilt hebben en bewaar het hier. Daarna haal je het met één klik terug.", "Set the light the way you want it and save it here. One click brings it back.")} action={<Button onClick={() => setCapture(true)}>{text("Bewaar wat nu brandt", "Save the current light")}</Button>} /> : (
+      <ul className="scenes">
+        {scenes.map((scene, index) => {
+          const applying = apply.isPending && apply.variables === scene.id;
+          return (
+            <li key={scene.id} className={cn("scene", applying && "scene--applying")}>
+              <button type="button" className="scene__light" aria-label={text(`${scene.name} starten`, `Run ${scene.name}`)} onClick={() => apply.mutate(scene.id)} disabled={stopped || apply.isPending}><TableMini layout={layout} colors={sceneColors(details[index]?.data, layout, devices)} /></button>
+              <div className="scene__text">
+                <div>
+                  <h2>{scene.name}</h2>
+                  <p>{activeId === scene.id ? text("Laatst gestart, ", "Last run, ") : ""}{scene.last_applied_at ? formatRelative(scene.last_applied_at) : text("Nog niet gebruikt", "Not used yet")}</p>
+                </div>
+                <Menu label={text("Meer", "More")} name={text(`Meer acties voor ${scene.name}`, `More actions for ${scene.name}`)}>
+                  <MenuItem onClick={() => inspect.mutate(scene)}>{text("Eerst bekijken", "Preview")}</MenuItem>
+                  <MenuItem onClick={() => setEditingId(scene.id)}>{text("Bewerken", "Edit")}</MenuItem>
+                  <MenuItem onClick={() => duplicate.mutate(scene.id)}>{text("Dupliceren", "Duplicate")}</MenuItem>
+                  <a className="menu__item" href={`/api/v1/scenes/${scene.id}/export`}>{text("Exporteren", "Export")}</a>
+                  <MenuItem danger onClick={() => setDeleteScene(scene)}>{text("Verwijderen", "Delete")}</MenuItem>
+                </Menu>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+    <SceneNameDialog open={capture} onClose={() => setCapture(false)} />
     <ConfirmDialog open={Boolean(deleteScene)} title={text("Scène verwijderen?", "Delete scene?")} description={text(`“${deleteScene?.name ?? ""}” en alle doeltoestanden worden verwijderd.`, `“${deleteScene?.name ?? ""}” and all target states will be deleted.`)} confirmLabel={text("Verwijderen", "Delete")} danger busy={remove.isPending} onClose={() => setDeleteScene(null)} onConfirm={() => deleteScene && remove.mutate(deleteScene.id)} />
-    <ConfirmDialog open={Boolean(preview)} title={text("Scènepreview", "Scene preview")} description={text(`“${preview?.scene.name ?? ""}” stuurt opdrachten naar ${preview?.deviceCount ?? 0} unieke apparaten. Bij een vereiste fout worden reeds toegepaste opdrachten teruggedraaid.`, `“${preview?.scene.name ?? ""}” sends commands to ${preview?.deviceCount ?? 0} unique devices. On a required failure, applied commands are rolled back.`)} confirmLabel={text("Nu toepassen", "Apply now")} busy={apply.isPending} onClose={() => setPreview(null)} onConfirm={() => preview && apply.mutate(preview.scene.id)} />
+    <ConfirmDialog open={Boolean(preview)} title={text("Scènepreview", "Scene preview")} description={text(`“${preview?.scene.name ?? ""}” stuurt opdrachten naar ${preview?.deviceCount ?? 0} unieke apparaten. Bij een vereiste fout worden reeds toegepaste opdrachten teruggedraaid.`, `“${preview?.scene.name ?? ""}” sends commands to ${preview?.deviceCount ?? 0} unique devices. On a required failure, applied commands are rolled back.`)} confirmLabel={text("Nu toepassen", "Apply now")} busy={apply.isPending} confirmDisabled={stopped} onClose={() => setPreview(null)} onConfirm={() => preview && apply.mutate(preview.scene.id)} />
   </>;
 }

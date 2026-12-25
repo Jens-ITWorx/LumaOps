@@ -1,8 +1,8 @@
+import { useVisibleDevicesQuery } from "../lib/inventory";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Save, Trash2, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api/client";
-import type { Device, DeviceState, Group, Page, Scene, SceneItem } from "../api/types";
+import type { DeviceState, Group, Scene, SceneItem } from "../api/types";
 import { useI18n } from "../lib/i18n";
 import { formValue, hexToColor } from "../lib/utils";
 import { useToast } from "./Toast";
@@ -20,7 +20,7 @@ export function SceneEditor({ sceneId, onClose }: SceneEditorProps) {
   const { notify } = useToast();
   const queryClient = useQueryClient();
   const scene = useQuery({ queryKey: ["scene", sceneId], queryFn: () => api<Scene>(`/api/v1/scenes/${sceneId}`) });
-  const devices = useQuery({ queryKey: ["devices"], queryFn: () => api<Page<Device>>("/api/v1/devices?limit=500") });
+  const devices = useVisibleDevicesQuery();
   const groups = useQuery({ queryKey: ["groups"], queryFn: () => api<Group[]>("/api/v1/groups") });
   const [items, setItems] = useState<EditableItem[]>([]);
 
@@ -85,11 +85,11 @@ export function SceneEditor({ sceneId, onClose }: SceneEditorProps) {
   };
 
   return (
-    <Card className="resource-editor">
+    <Card className="sheet">
       <CardHeader
         title={text("Scène bewerken", "Edit scene")}
         description={text("Stel doelen en alleen de gewenste eigenschappen in. Niet aangevinkte eigenschappen blijven ongemoeid.", "Configure targets and only the desired properties. Unchecked properties remain unchanged.")}
-        action={<Button type="button" variant="ghost" onClick={onClose}><X size={16} /> {text("Sluiten", "Close")}</Button>}
+        action={<Button type="button" variant="ghost" onClick={onClose}>{text("Sluiten", "Close")}</Button>}
       />
       <form id="scene-metadata" className="form-stack" onSubmit={submit}>
         <div className="form-grid form-grid--two">
@@ -104,8 +104,8 @@ export function SceneEditor({ sceneId, onClose }: SceneEditorProps) {
           <div className="scene-item-list">
             {items.map((item) => (
               <div className="scene-item" key={`${item.target_type}:${item.target_id}`}>
-                <div><strong>{targetName(item)}</strong><span>{item.target_type === "group" ? text("Groep", "Group") : text("Apparaat", "Device")} · {describeState(item.state, text)}</span></div>
-                <Button type="button" variant="ghost" title={text("Verwijderen", "Remove")} aria-label={text(`Doel ${targetName(item)} verwijderen`, `Remove target ${targetName(item)}`)} onClick={() => setItems((current) => current.filter((candidate) => candidate !== item))}><Trash2 size={16} /></Button>
+                <div><strong>{targetName(item)}</strong><span>{item.target_type === "group" ? text("Groep", "Group") : text("Apparaat", "Device")}, {describeState(item.state, text)}</span></div>
+                <Button type="button" variant="ghost" aria-label={text(`Doel ${targetName(item)} verwijderen`, `Remove target ${targetName(item)}`)} onClick={() => setItems((current) => current.filter((candidate) => candidate !== item))}>{text("Verwijderen", "Remove")}</Button>
               </div>
             ))}
           </div>
@@ -122,9 +122,9 @@ export function SceneEditor({ sceneId, onClose }: SceneEditorProps) {
         <Field label={text("Voeding", "Power")}><Select name="power" defaultValue="unchanged"><option value="unchanged">{text("Niet wijzigen", "Unchanged")}</option><option value="on">{text("Aan", "On")}</option><option value="off">{text("Uit", "Off")}</option></Select></Field>
         <Field label={text("Kleur", "Color")}><div className="option-control"><input name="include_color" type="checkbox" aria-label={text("Kleur opnemen", "Include color")} /><input name="color" type="color" defaultValue="#5660ff" /></div></Field>
         <Field label={text("Helderheid", "Brightness")}><div className="option-control"><input name="include_brightness" type="checkbox" aria-label={text("Helderheid opnemen", "Include brightness")} /><Input name="brightness" type="number" min="0" max="100" defaultValue="100" /></div></Field>
-        <Button type="submit" variant="secondary"><Plus size={16} /> {text("Doel toevoegen", "Add target")}</Button>
+        <Button type="submit" variant="secondary">{text("Doel toevoegen", "Add target")}</Button>
       </form>
-      <div className="resource-editor__actions"><Button type="button" variant="ghost" onClick={onClose}>{text("Annuleren", "Cancel")}</Button><Button type="submit" form="scene-metadata" busy={save.isPending}><Save size={16} /> {text("Scène opslaan", "Save scene")}</Button></div>
+      <div className="resource-editor__actions"><Button type="button" variant="ghost" onClick={onClose}>{text("Annuleren", "Cancel")}</Button><Button type="submit" form="scene-metadata" busy={save.isPending}>{text("Scène opslaan", "Save scene")}</Button></div>
     </Card>
   );
 }
@@ -135,5 +135,5 @@ function describeState(state: DeviceState, text: (dutch: string, english: string
   const color = state.colors?.[0];
   if (color) values.push(`rgb(${color.red}, ${color.green}, ${color.blue})`);
   if (state.brightness !== undefined && state.brightness !== null) values.push(`${state.brightness}%`);
-  return values.join(" · ") || text("geen eigenschappen", "no properties");
+  return values.join(", ") || text("geen eigenschappen", "no properties");
 }

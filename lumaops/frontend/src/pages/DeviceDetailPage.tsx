@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, Lightbulb, MapPin, ScanLine, Shield, Star, Tag, Wifi } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { api, mutationId } from "../api/client";
 import type { Device, DeviceState } from "../api/types";
+import { DeviceArtFor, artKind } from "../components/DeviceArt";
+import { Leds } from "../components/LightTable";
 import { RgbControlPanel } from "../components/RgbControlPanel";
 import { RgbZoneControls } from "../components/RgbZoneControls";
 import { useToast } from "../components/Toast";
-import { Badge, Button, Card, CardHeader, ErrorPanel, LoadingGrid, PageHeader } from "../components/ui";
+import { Button, Card, CardHeader, ErrorPanel, LoadingGrid, PageHeader } from "../components/ui";
+import { useInventory } from "../lib/inventory";
+import { ledColors } from "../lib/table";
 import { useI18n } from "../lib/i18n";
 import { formatDate } from "../lib/utils";
 
@@ -27,7 +30,6 @@ export function DeviceDetailPage() {
       body: JSON.stringify({ state }),
     }),
     onSuccess: () => {
-      notify("Apparaat bijgewerkt.");
       void queryClient.invalidateQueries({ queryKey: ["device", deviceId] });
       void queryClient.invalidateQueries({ queryKey: ["device-groups"] });
       void queryClient.invalidateQueries({ queryKey: ["system"] });
@@ -69,22 +71,19 @@ export function DeviceDetailPage() {
   const device = query.data;
 
   return <>
-    <Link className="back-link" to="/devices"><ArrowLeft size={16} /> Terug naar apparaten</Link>
+    <Link className="back-link" to="/devices">Terug naar apparaten</Link>
     <PageHeader
-      eyebrow={device.source}
       title={device.alias || device.name}
-      description={[device.vendor, device.model, device.location].filter(Boolean).join(" · ")}
+      description={[device.vendor, device.model, device.location].filter(Boolean).join(", ")}
       actions={<>
-        <Button variant="secondary" onClick={() => identify.mutate()} busy={identify.isPending}><ScanLine size={16} /> {text("Identificeren", "Identify")}</Button>
-        <Button variant="ghost" onClick={() => patch.mutate({ favorite: !device.favorite })}><Star size={16} fill={device.favorite ? "currentColor" : "none"} /> {text("Favoriet", "Favorite")}</Button>
+        <Button variant="secondary" onClick={() => identify.mutate()} busy={identify.isPending}>{text("Identificeren", "Identify")}</Button>
+        <Button variant="ghost" onClick={() => patch.mutate({ favorite: !device.favorite })}>{text("Favoriet", "Favorite")}</Button>
       </>}
     />
-    <div className="detail-status">
-      <Badge tone={device.online ? "success" : "danger"}><Wifi size={13} /> {device.online ? "Online" : "Offline"}</Badge>
-      {device.read_only ? <Badge tone="warning">Alleen lezen</Badge> : null}
-      {device.experimental ? <Badge tone="warning">Experimenteel</Badge> : null}
-      <span>Laatst gezien {formatDate(device.last_detected_at)}</span>
-    </div>
+    {artKind(device)
+      ? device.device_type === "motherboard" ? <BoardArt device={device} /> : <DeviceArtFor device={device} className="detail-art" />
+      : <div className="detail-light"><Leds colors={ledColors(device.online ? device.state : undefined, device.led_count || 1)} /></div>}
+    <p className="detail-status">{device.online ? "Online" : "Niet aangesloten"}, laatst gezien {formatDate(device.last_detected_at)}{device.read_only ? ". Alleen lezen" : ""}{device.blocked ? ". Geblokkeerd" : ""}{device.experimental ? ". Experimentele ondersteuning" : ""}.</p>
     <div className="detail-grid">
       <RgbControlPanel
         targetKey={device.id}
@@ -96,13 +95,13 @@ export function DeviceDetailPage() {
         onApply={(state) => command.mutate(state)}
       />
       <div className="detail-side">
-        <Card><CardHeader title="Eigenschappen" /><dl className="properties"><div><dt><Shield size={15} /> Beheerder</dt><dd>{device.owner}</dd></div><div><dt><MapPin size={15} /> Locatie</dt><dd>{device.location || "Niet bekend"}</dd></div><div><dt><Lightbulb size={15} /> Leds</dt><dd>{device.led_count}</dd></div><div><dt><Tag size={15} /> Serienummer</dt><dd>{device.serial || "Niet gemeld"}</dd></div></dl></Card>
+        <Card><CardHeader title="Eigenschappen" /><dl className="properties"><div><dt>Aangestuurd via</dt><dd>{device.owner === "openrgb" ? "OpenRGB" : device.owner}</dd></div><div><dt>Aansluiting</dt><dd>{device.location || "Niet bekend"}</dd></div><div><dt>Leds</dt><dd>{device.led_count}{device.zones?.length > 1 ? ` in ${device.zones.length} zones` : ""}</dd></div><div><dt>Firmware</dt><dd>{device.firmware_version || "Niet gemeld"}</dd></div><div><dt>Serienummer</dt><dd>{realSerial(device.serial) ?? "Niet gemeld"}</dd></div></dl></Card>
         <Card><CardHeader title="Beheerbeleid" description="Voorkom onbedoelde globale of wijzigende acties." /><div className="switch-list"><Toggle label="Favoriet" checked={device.favorite} onChange={(value) => patch.mutate({ favorite: value })} /><Toggle label="Verbergen" checked={device.hidden} onChange={(value) => patch.mutate({ hidden: value })} /><Toggle label="Alleen lezen" checked={device.read_only} onChange={(value) => patch.mutate({ read_only: value })} /><Toggle label="Blokkeren" checked={device.blocked} onChange={(value) => patch.mutate({ blocked: value })} danger /></div></Card>
       </div>
     </div>
 
     {device.capabilities.per_zone && device.zones.length ? <section className="section-block">
-      <div className="section-heading"><div><h2>Moederbord en Aura-addressables</h2><p>Bedien elke zone afzonderlijk. LumaOps gebruikt automatisch de volledige header; hardware-effecten in de algemene bediening blijven controllerbreed.</p></div></div>
+      <div className="section-heading"><div><h2>Per zone</h2><p>Geef elke zone een eigen kleur of patroon. Een effect hierboven geldt altijd voor het hele apparaat.</p></div></div>
       <RgbZoneControls
         targetKey={device.id}
         zones={device.zones}
@@ -112,11 +111,23 @@ export function DeviceDetailPage() {
         onApply={(zoneIndex, state) => zoneCommand.mutate({ zoneIndex, state })}
       />
     </section> : null}
-
-    <section className="section-block"><div className="section-heading"><div><h2>Zones en capabilities</h2><p>OpenRGB SDK-v5 inventory zonder write-side effects.</p></div></div><div className="grid grid--cards">{device.zones.map((zone) => <Card key={zone.index}><div className="zone-card"><span><Eye size={18} /></span><div><h3>{zone.name}</h3><p>{zone.led_count} leds · type {zone.type}</p></div></div></Card>)}{!device.zones.length ? <Card><p className="muted">Dit apparaat rapporteert geen zones.</p></Card> : null}</div></section>
   </>;
 }
 
 function Toggle({ label, checked, onChange, danger = false }: { label: string; checked: boolean; onChange: (value: boolean) => void; danger?: boolean }) {
   return <label className={`switch-row ${danger ? "switch-row--danger" : ""}`}><span>{label}</span><input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} /><i /></label>;
+}
+
+/** Some controllers report a fixed counting placeholder instead of a serial; that identifies nothing. */
+function realSerial(serial: string | null | undefined): string | null {
+  const value = serial?.trim();
+  if (!value || /^(0123456789|9876543210|0+|1234567890)$/.test(value)) return null;
+  return value;
+}
+
+/** A board drawn with the memory that sits in it, when this installation has only this one board. */
+function BoardArt({ device }: { device: Device }) {
+  const { devices } = useInventory();
+  const single = devices.filter((item) => item.device_type === "motherboard").length === 1;
+  return <DeviceArtFor device={device} className="detail-art" memory={single ? devices.filter((item) => item.device_type === "dram" && !item.hidden) : undefined} />;
 }

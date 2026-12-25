@@ -43,6 +43,13 @@ services:
       SECURE_COOKIES: "${SECURE_COOKIES:-false}"
       CORS_ORIGINS: "${CORS_ORIGINS:-}"
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-}"
+      # Optional single sign-on (Authentik/OIDC); all four of issuer, client id, secret and redirect URI, or none.
+      OIDC_ISSUER: "${OIDC_ISSUER:-}"
+      OIDC_CLIENT_ID: "${OIDC_CLIENT_ID:-}"
+      OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"
+      OIDC_REDIRECT_URI: "${OIDC_REDIRECT_URI:-}"
+      OIDC_ALLOWED_GROUPS: "${OIDC_ALLOWED_GROUPS:-}"
+      OIDC_PROVIDER_NAME: "${OIDC_PROVIDER_NAME:-Authentik}"
       PUID: "${PUID:-99}"
       PGID: "${PGID:-100}"
     volumes:

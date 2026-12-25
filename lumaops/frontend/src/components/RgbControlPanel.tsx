@@ -1,6 +1,6 @@
-import { Power } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Capabilities, DeviceMode, DeviceState } from "../api/types";
+import { modeName } from "../lib/table";
 import { hexToColor, colorToHex } from "../lib/utils";
 import { Button, Card, CardHeader, Field, Input, Select } from "./ui";
 
@@ -87,21 +87,21 @@ export function RgbControlPanel({
   };
 
   return <Card className="control-panel">
-    <CardHeader title="Bediening" description="Elke modus gebruikt uitsluitend de parameters die de hardware ondersteunt." />
+    <CardHeader title="Bediening" description="Je ziet alleen wat deze hardware kan." />
     <div className="power-actions">
       <Button onClick={() => onApply({ power: true })} disabled={!capabilities.power || disabled}>
-        <Power size={16} /> Aan
+        Aan
       </Button>
       <Button variant="secondary" onClick={() => onApply({ power: false })} disabled={!capabilities.power || disabled}>
         Uit
       </Button>
     </div>
-    {capabilities.effect && modes.length ? <Field label="Effectmodus">
-      <Select aria-label="Effectmodus" value={modeIndex ?? ""} onChange={(event) => selectMode(Number(event.target.value))}>
-        {modes.map((mode) => <option key={mode.index} value={mode.index}>{mode.name}</option>)}
+    {capabilities.effect && modes.length ? <Field label="Modus">
+      <Select aria-label="Modus" value={modeIndex ?? ""} onChange={(event) => selectMode(Number(event.target.value))}>
+        {modes.map((mode) => <option key={mode.index} value={mode.index}>{modeName(mode.name)}</option>)}
       </Select>
     </Field> : null}
-    {colorSlots ? <Field label={colorSlots > 1 ? "Effectkleuren" : "Statische kleur"}>
+    {colorSlots ? <Field label={colorSlots > 1 ? "Effectkleuren" : "Kleur"}>
       <div className="effect-colors">
         {resizeColors(colors, colorSlots).map((color, index) => <div className="effect-color" key={`${targetKey}-color-${index}`}>
           {colorSlots > 1 ? <span>Kleur {index + 1}</span> : null}
@@ -112,10 +112,10 @@ export function RgbControlPanel({
         </div>)}
       </div>
     </Field> : <p className="mode-hint">Deze hardwaremodus genereert zijn kleuren automatisch.</p>}
-    {selectedMode?.brightness ? <Field label={`Helderheid · ${brightness}%`}>
+    {selectedMode?.brightness ? <Field label={`Helderheid ${brightness}%`}>
       <input aria-label="Helderheid" className="range" type="range" min="0" max="100" value={brightness} onChange={(event) => { dirty.current = true; setBrightness(Number(event.target.value)); }} />
     </Field> : null}
-    {supportsSpeed ? <Field label={`Snelheid · ${speed}`}>
+    {supportsSpeed ? <Field label={`Snelheid ${speed}`}>
       <input aria-label="Snelheid" className="range" type="range" min={selectedMode.speed_min ?? 0} max={selectedMode.speed_max ?? 0} value={speed} onChange={(event) => { dirty.current = true; setSpeed(Number(event.target.value)); }} />
     </Field> : null}
     {supportsDirection ? <Field label="Richting">

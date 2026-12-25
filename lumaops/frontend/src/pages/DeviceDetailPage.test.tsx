@@ -73,12 +73,12 @@ describe("DeviceDetailPage", () => {
   it("uses every addressable LED without asking for a count", async () => {
     const user = userEvent.setup();
     renderApp(<Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes>, "/devices/device-1");
-    const input = await screen.findByRole("textbox", { name: "Hoofdkleur voor Aura Addressable 1" });
+    const input = await screen.findByRole("textbox", { name: "Hoofdkleur voor Ledstrip 1" });
     await user.clear(input);
     await user.type(input, "#336699");
     expect(screen.queryByText(/Aantal leds voor/)).not.toBeInTheDocument();
     expect(screen.getByText("Alle 120 leds")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Alleen Aura Addressable 1 toepassen" }));
+    await user.click(screen.getByRole("button", { name: "Ledstrip 1 toepassen" }));
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       "/api/v1/devices/device-1/zones/1/state",
@@ -94,8 +94,8 @@ describe("DeviceDetailPage", () => {
     const user = userEvent.setup();
     renderApp(<Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes>, "/devices/device-1");
 
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Modus voor Aura Addressable 1" }), "rainbow");
-    await user.click(screen.getByRole("button", { name: "Alleen Aura Addressable 1 toepassen" }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Modus voor Ledstrip 1" }), "rainbow");
+    await user.click(screen.getByRole("button", { name: "Ledstrip 1 toepassen" }));
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith(
       "/api/v1/devices/device-1/zones/1/state",
@@ -111,7 +111,7 @@ describe("DeviceDetailPage", () => {
     const user = userEvent.setup();
     renderApp(<Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes>, "/devices/device-1");
 
-    await screen.findByRole("combobox", { name: "Effectmodus" });
+    await screen.findByRole("combobox", { name: "Modus" });
     await user.click(screen.getByRole("button", { name: "Instellingen toepassen" }));
 
     const stateCall = await waitFor(() => {
@@ -150,7 +150,7 @@ describe("DeviceDetailPage", () => {
     expect(screen.queryByText(/Helderheid/)).not.toBeInTheDocument();
     await user.clear(colorInput);
     await user.type(colorInput, "#8844cc");
-    expect(screen.getByRole("combobox", { name: "Effectmodus" })).toHaveValue("1");
+    expect(screen.getByRole("combobox", { name: "Modus" })).toHaveValue("1");
 
     const readsBeforeRefetch = vi.mocked(fetch).mock.calls.filter(
       ([input, init]) => requestUrl(input).endsWith("/ram-1") && !init?.method,
@@ -182,7 +182,7 @@ describe("DeviceDetailPage", () => {
     const user = userEvent.setup();
     renderApp(<Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes>, "/devices/ram-1");
 
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Effectmodus" }), "5");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Modus" }), "5");
     const firstColor = screen.getByRole("textbox", { name: "Kleur 1" });
     const secondColor = screen.getByRole("textbox", { name: "Kleur 2" });
     await user.clear(firstColor);
@@ -216,7 +216,7 @@ describe("DeviceDetailPage", () => {
     const user = userEvent.setup();
     renderApp(<Routes><Route path="/devices/:deviceId" element={<DeviceDetailPage />} /></Routes>, "/devices/ram-1");
 
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Effectmodus" }), "9");
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Modus" }), "9");
     expect(screen.queryByRole("textbox", { name: "Kleur 1" })).not.toBeInTheDocument();
     expect(screen.getByText("Deze hardwaremodus genereert zijn kleuren automatisch.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Snelheid"), { target: { value: "2" } });

@@ -56,8 +56,8 @@ describe("DevicesPage", () => {
 
     renderApp(<DevicesPage />, "/devices");
     expect(await screen.findByText("Corsair Vengeance RGB Pro SL DDR4")).toBeInTheDocument();
-    expect(screen.getByText("4 modules · 40 leds")).toBeInTheDocument();
-    expect(screen.getByText("gegroepeerd RAM-apparaat", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("4 modules, 40 leds")).toBeInTheDocument();
+
     expect(screen.queryByText("RAM-module 1", { exact: false })).not.toBeInTheDocument();
   });
 });

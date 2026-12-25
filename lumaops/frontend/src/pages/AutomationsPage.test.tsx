@@ -42,7 +42,7 @@ describe("AutomationsPage", () => {
       expect(requestJson(update?.[1])).toMatchObject({ enabled: false, conflict_key: "woonkamer" });
     });
     await user.click(screen.getByTitle("Historiek"));
-    expect(await screen.findByText("succeeded")).toBeInTheDocument();
-    expect(screen.getByText("manual")).toBeInTheDocument();
+    expect(await screen.findByText("Geslaagd")).toBeInTheDocument();
+    expect(screen.getByText("Handmatig")).toBeInTheDocument();
   });
 });

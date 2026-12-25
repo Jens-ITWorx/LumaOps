@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api/client";
 import type { SetupState } from "./api/types";
 import { AppShell } from "./components/AppShell";
+import { LoginSplash, type AuthStatus } from "./components/LoginSplash";
 
-type AuthStatus = { auth_enabled: boolean; authenticated: boolean };
 
 const AboutPage = lazy(() => import("./pages/AboutPage").then((module) => ({ default: module.AboutPage })));
 const ActivityPage = lazy(() => import("./pages/ActivityPage").then((module) => ({ default: module.ActivityPage })));
@@ -22,16 +22,18 @@ const OverviewPage = lazy(() => import("./pages/OverviewPage").then((module) => 
 const ScenesPage = lazy(() => import("./pages/ScenesPage").then((module) => ({ default: module.ScenesPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 const SetupPage = lazy(() => import("./pages/SetupPage").then((module) => ({ default: module.SetupPage })));
+const SystemPage = lazy(() => import("./pages/SystemPage").then((module) => ({ default: module.SystemPage })));
 const SpacesPage = lazy(() => import("./pages/SpacesPage").then((module) => ({ default: module.SpacesPage })));
 
 export function App() {
   return (
     <AuthGate>
-    <Suspense fallback={<div className="app-loading"><span className="brand__mark" /><p>Pagina laden…</p></div>}>
+    <Suspense fallback={<div className="app-loading"><span className="mark mark--loading" aria-hidden /><p>Pagina laden…</p></div>}>
     <Routes>
       <Route path="/setup" element={<SetupPage />} />
       <Route element={<SetupGate />}>
         <Route index element={<OverviewPage />} />
+        <Route path="system" element={<SystemPage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="devices/:deviceId" element={<DeviceDetailPage />} />
         <Route path="device-groups/:groupId" element={<DeviceGroupPage />} />
@@ -56,50 +58,20 @@ export function App() {
 }
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient();
-  const [token, setToken] = useState("");
   const status = useQuery({
     queryKey: ["auth-status"],
     queryFn: () => api<AuthStatus>("/api/v1/auth/status"),
     staleTime: 30_000,
   });
-  const login = useMutation({
-    mutationFn: () => api<AuthStatus>("/api/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    }),
-    onSuccess: async () => {
-      setToken("");
-      await queryClient.invalidateQueries({ queryKey: ["auth-status"] });
-    },
-  });
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    login.mutate();
-  }
 
   if (status.isLoading) {
-    return <div className="app-loading"><span className="brand__mark" /><p>Beveiligde sessie controleren…</p></div>;
+    return <div className="app-loading"><span className="mark mark--loading" aria-hidden /><p>Beveiligde sessie controleren…</p></div>;
   }
   if (status.isError) {
-    return <main className="login-shell"><section className="login-panel" role="alert"><h1>LumaOps is niet bereikbaar</h1><p>Controleer de server en vernieuw deze pagina.</p></section></main>;
+    return <main className="app-loading" role="alert"><h1>LumaOps is niet bereikbaar</h1><p>Controleer of de container draait en vernieuw deze pagina.</p></main>;
   }
   if (status.data?.auth_enabled && !status.data.authenticated) {
-    return (
-      <main className="login-shell">
-        <section className="login-panel">
-          <span className="brand__mark" aria-hidden />
-          <div><h1>Aanmelden bij LumaOps</h1><p>Voer de beheertoken van deze installatie in.</p></div>
-          <form onSubmit={submit}>
-            <label htmlFor="admin-token">Beheertoken</label>
-            <input id="admin-token" type="password" autoComplete="current-password" value={token} onChange={(event) => setToken(event.target.value)} minLength={32} required autoFocus />
-            {login.isError ? <p className="login-error" role="alert">Aanmelden mislukt. Controleer de token.</p> : null}
-            <button className="button button--primary" type="submit" disabled={login.isPending}>{login.isPending ? "Aanmelden…" : "Aanmelden"}</button>
-          </form>
-        </section>
-      </main>
-    );
+    return <LoginSplash status={status.data} />;
   }
   return children;
 }
@@ -107,7 +79,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 function SetupGate() {
   const location = useLocation();
   const setup = useQuery({ queryKey: ["setup"], queryFn: () => api<SetupState>("/api/v1/setup"), staleTime: 30_000 });
-  if (setup.isLoading) return <div className="app-loading"><span className="brand__mark" /><p>LumaOps voorbereiden…</p></div>;
+  if (setup.isLoading) return <div className="app-loading"><span className="mark mark--loading" aria-hidden /><p>LumaOps voorbereiden…</p></div>;
   if (setup.data && !setup.data.completed) return <Navigate to="/setup" replace state={{ from: location.pathname }} />;
   return <AppShell />;
 }

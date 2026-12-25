@@ -30,6 +30,13 @@ address. Authenticated mode uses an HttpOnly, Secure (when HTTPS), SameSite cook
 and a separate CSRF token for state-changing requests. The administrator token can
 also be supplied as an API bearer token and must be stored outside source control.
 
+Optional OIDC single sign-on (Authentik) uses the authorization code flow with PKCE,
+state and nonce. The code is exchanged over a direct TLS back channel with the client
+secret; issuer, audience, expiry and nonce of the ID token are verified, and only
+members of `OIDC_ALLOWED_GROUPS` receive a session. Partial OIDC configuration, or OIDC
+without `AUTH_ENABLED`, is a startup error. Successful and refused SSO logins are
+written to the audit log with the user as actor.
+
 `TRUSTED_PROXIES` is empty by default. Forwarded headers are honored only from
 explicit proxy addresses. Setting `EXTERNAL_ACCESS=true` without authentication
 is a startup error.

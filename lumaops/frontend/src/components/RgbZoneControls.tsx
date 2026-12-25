@@ -1,6 +1,6 @@
-import { Fan } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DeviceState, DeviceZone, RGBColor } from "../api/types";
+import { zoneLabel } from "../lib/table";
 import { colorToHex, hexToColor } from "../lib/utils";
 import { Badge, Button, Card, Field, Input, Select } from "./ui";
 
@@ -35,7 +35,7 @@ export function RgbZoneControls({
     setDrafts(Object.fromEntries(zones.map((zone) => [zone.index, {
       pattern: "static",
       primary: zoneColor(state, zone),
-      secondary: "#00c2a8",
+      secondary: "#00dfc8",
     }])));
   }, [state, targetKey, zones]);
 
@@ -43,7 +43,7 @@ export function RgbZoneControls({
     setDrafts((current) => ({
       ...current,
       [zoneIndex]: {
-        ...(current[zoneIndex] ?? { pattern: "static", primary: "#5660ff", secondary: "#00c2a8" }),
+        ...(current[zoneIndex] ?? { pattern: "static", primary: "#5660ff", secondary: "#00dfc8" }),
         ...patch,
       },
     }));
@@ -51,17 +51,17 @@ export function RgbZoneControls({
 
   return <div className="argb-zone-list">
     {zones.map((zone) => {
-      const draft = drafts[zone.index] ?? { pattern: "static", primary: "#5660ff", secondary: "#00c2a8" };
+      const draft = drafts[zone.index] ?? { pattern: "static", primary: "#5660ff", secondary: "#00dfc8" };
       const automaticLedCount = zone.leds_min === zone.leds_max ? zone.led_count : zone.leds_max;
       const colors = patternColors(draft, automaticLedCount);
+      const name = zoneLabel(zone.name);
       return <Card className="argb-zone-card" data-testid={`argb-zone-${zone.index}`} key={zone.index}>
         <div className="argb-zone-card__heading">
-          <span><Fan size={19} /></span>
-          <div><h3>{zone.name}</h3><p>Individuele Aura-zone</p></div>
+          <h3>{name}</h3>
           <Badge tone="success">Alle {automaticLedCount} leds</Badge>
         </div>
-        <Field label={`Modus voor ${zone.name}`}>
-          <Select aria-label={`Modus voor ${zone.name}`} value={draft.pattern} onChange={(event) => update(zone.index, { pattern: event.target.value as ZonePattern })}>
+        <Field label={`Modus voor ${name}`}>
+          <Select aria-label={`Modus voor ${name}`} value={draft.pattern} onChange={(event) => update(zone.index, { pattern: event.target.value as ZonePattern })}>
             <option value="static">Vaste kleur</option>
             <option value="rainbow">Regenboogpatroon</option>
             <option value="alternating">Afwisselende kleuren</option>
@@ -70,19 +70,18 @@ export function RgbZoneControls({
         </Field>
         {draft.pattern !== "off" && draft.pattern !== "rainbow" ? <Field label="Hoofdkleur">
           <div className="large-color">
-            <input aria-label={`Hoofdkleur voor ${zone.name} kiezen`} type="color" value={validColor(draft.primary)} onChange={(event) => update(zone.index, { primary: event.target.value })} />
-            <Input aria-label={`Hoofdkleur voor ${zone.name}`} value={draft.primary.toUpperCase()} onChange={(event) => update(zone.index, { primary: event.target.value })} />
+            <input aria-label={`Hoofdkleur voor ${name} kiezen`} type="color" value={validColor(draft.primary)} onChange={(event) => update(zone.index, { primary: event.target.value })} />
+            <Input aria-label={`Hoofdkleur voor ${name}`} value={draft.primary.toUpperCase()} onChange={(event) => update(zone.index, { primary: event.target.value })} />
           </div>
         </Field> : null}
         {draft.pattern === "alternating" ? <Field label="Tweede kleur">
           <div className="large-color">
-            <input aria-label={`Tweede kleur voor ${zone.name} kiezen`} type="color" value={validColor(draft.secondary)} onChange={(event) => update(zone.index, { secondary: event.target.value })} />
-            <Input aria-label={`Tweede kleur voor ${zone.name}`} value={draft.secondary.toUpperCase()} onChange={(event) => update(zone.index, { secondary: event.target.value })} />
+            <input aria-label={`Tweede kleur voor ${name} kiezen`} type="color" value={validColor(draft.secondary)} onChange={(event) => update(zone.index, { secondary: event.target.value })} />
+            <Input aria-label={`Tweede kleur voor ${name}`} value={draft.secondary.toUpperCase()} onChange={(event) => update(zone.index, { secondary: event.target.value })} />
           </div>
         </Field> : null}
-        <p className="mode-hint">De volledige header wordt automatisch gebruikt; een LED-aantal ingeven is niet nodig.</p>
-        <Button className="full-width" busy={pendingZone === zone.index} disabled={disabled || pendingZone != null} onClick={() => onApply(zone.index, { power: true, colors })}>
-          Alleen {zone.name} toepassen
+        <Button variant="secondary" className="full-width" busy={pendingZone === zone.index} disabled={disabled || pendingZone != null} onClick={() => onApply(zone.index, { power: true, colors })}>
+          {name} toepassen
         </Button>
       </Card>;
     })}

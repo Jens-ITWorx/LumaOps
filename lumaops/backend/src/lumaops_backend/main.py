@@ -165,7 +165,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         del full_path
         index = settings.static_dir / "index.html"
         if index.is_file():
-            return FileResponse(index)
+            # The page names the hashed asset files of the current build: the browser must ask again
+            # after every deploy instead of keeping an old copy that still points at the previous build.
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
         return JSONResponse(
             {
                 "name": "LumaOps",

@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { ReactElement } from "react";
 import { ToastProvider } from "../components/Toast";
 import { I18nProvider } from "../lib/i18n";
+import { PreferencesProvider } from "../lib/preferences";
 import { ThemeProvider } from "../lib/theme";
 
 export function renderApp(element: ReactElement, route = "/"): RenderResult {
@@ -11,11 +12,13 @@ export function renderApp(element: ReactElement, route = "/"): RenderResult {
   return render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
+        <PreferencesProvider>
         <I18nProvider>
           <ToastProvider>
             <MemoryRouter initialEntries={[route]}>{element}</MemoryRouter>
           </ToastProvider>
         </I18nProvider>
+        </PreferencesProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   );

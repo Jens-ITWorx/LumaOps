@@ -57,6 +57,14 @@ class Settings(BaseSettings):
     cors_origins: str = ""
     secure_cookies: bool = True
 
+    # Single sign-on via an OpenID Connect provider (Authentik). Off unless fully configured.
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: str | None = None
+    oidc_redirect_uri: str = ""
+    oidc_allowed_groups: str = ""
+    oidc_provider_name: str = "Authentik"
+
     command_rate_per_second: float = Field(default=10.0, gt=0, le=60)
     realtime_rate_per_second: float = Field(default=30.0, gt=0, le=120)
     command_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
@@ -82,6 +90,22 @@ class Settings(BaseSettings):
             "localhost",
         } and not self.auth_enabled:
             raise ValueError("AUTH_ENABLED is verplicht bij een niet-lokale productiebind")
+        if self.oidc_configured:
+            if not self.auth_enabled:
+                raise ValueError("OIDC vereist AUTH_ENABLED=true")
+            if not self.oidc_issuer.startswith("https://") and self.environment == "production":
+                raise ValueError("OIDC_ISSUER moet https gebruiken")
+            if not self.oidc_redirect_uri.startswith(("http://", "https://")):
+                raise ValueError("OIDC_REDIRECT_URI moet een volledige http(s)-URL zijn")
+            if not self.oidc_allowed_group_list:
+                raise ValueError("OIDC_ALLOWED_GROUPS is verplicht: geef minstens één groep op")
+        elif any(
+            (self.oidc_issuer, self.oidc_client_id, self.oidc_client_secret, self.oidc_redirect_uri)
+        ):
+            raise ValueError(
+                "OIDC is half geconfigureerd: OIDC_ISSUER, OIDC_CLIENT_ID, "
+                "OIDC_CLIENT_SECRET en OIDC_REDIRECT_URI horen samen"
+            )
         if self.auth_enabled:
             token = (self.admin_token or "").strip()
             placeholders = {
@@ -102,6 +126,19 @@ class Settings(BaseSettings):
             raise ValueError("LumaOps MVP ondersteunt uitsluitend sqlite:/// DATABASE_URL waarden")
         raw = self.database_url[len(prefix) :]
         return Path(raw if raw else "lumaops.db").expanduser().resolve()
+
+    @property
+    def oidc_configured(self) -> bool:
+        return bool(
+            self.oidc_issuer
+            and self.oidc_client_id
+            and self.oidc_client_secret
+            and self.oidc_redirect_uri
+        )
+
+    @property
+    def oidc_allowed_group_list(self) -> tuple[str, ...]:
+        return tuple(part.strip() for part in self.oidc_allowed_groups.split(",") if part.strip())
 
     @property
     def trusted_proxy_list(self) -> tuple[str, ...]:

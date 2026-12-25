@@ -1,12 +1,11 @@
+import { formatDateTime } from "./format";
+
 export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
 export function formatDate(value?: string | null): string {
-  if (!value) return "—";
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(value),
-  );
+  return formatDateTime(value);
 }
 
 export function colorToHex(color?: { red: number; green: number; blue: number }): string {

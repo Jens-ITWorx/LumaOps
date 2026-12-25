@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, DoorOpen, Palette, Pencil, Plus, Power, Trash2, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
-import type { Device, Group, Page, Room } from "../api/types";
+import type { Group, Room } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Leds } from "../components/LightTable";
 import { useToast } from "../components/Toast";
-import { Button, Card, CardHeader, EmptyState, ErrorPanel, Field, Input, LoadingGrid, PageHeader } from "../components/ui";
+import { Button, Card, CardHeader, EmptyState, ErrorPanel, Field, Input, LoadingGrid, Menu, MenuItem, PageHeader, Section } from "../components/ui";
+import { plural } from "../lib/format";
+import { deviceLabel, useInventory, useVisibleDevicesQuery } from "../lib/inventory";
+import { ledColors } from "../lib/table";
 import { useI18n } from "../lib/i18n";
 import { formValue, hexToColor } from "../lib/utils";
 
@@ -19,12 +22,12 @@ export function SpacesPage() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [controlGroup, setControlGroup] = useState<Group | null>(null);
-  const [groupColor, setGroupColor] = useState("#5660ff");
+  const [groupColor, setGroupColor] = useState("#ffb45e");
   const [groupBrightness, setGroupBrightness] = useState(100);
 
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: () => api<Room[]>("/api/v1/rooms") });
   const groups = useQuery({ queryKey: ["groups"], queryFn: () => api<Group[]>("/api/v1/groups") });
-  const devices = useQuery({ queryKey: ["devices"], queryFn: () => api<Page<Device>>("/api/v1/devices?limit=500") });
+  const devices = useVisibleDevicesQuery();
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["rooms"] });
     void queryClient.invalidateQueries({ queryKey: ["groups"] });
@@ -93,16 +96,16 @@ export function SpacesPage() {
     });
   };
   const error = rooms.error ?? groups.error ?? devices.error;
+  const { devices: inventory } = useInventory();
+  const roomMembers = (roomId: string) => inventory.filter((device) => device.room_id === roomId && !device.hidden);
 
   return <>
     <PageHeader
-      eyebrow={text("Logische indeling", "Logical organization")}
-      title={text("Kamers & groepen", "Rooms & groups")}
-      description={text("Een apparaat kan in één kamer en in meerdere statische of dynamische groepen staan.", "A device can belong to one room and multiple static or dynamic groups.")}
-      actions={<><Button variant="secondary" onClick={() => setEditor({ kind: "room" })}><DoorOpen size={16} /> {text("Nieuwe kamer", "New room")}</Button><Button onClick={() => setEditor({ kind: "group" })}><Plus size={16} /> {text("Nieuwe groep", "New group")}</Button></>}
+      title={text("Ruimtes", "Spaces")}
+      actions={<><Button variant="secondary" onClick={() => setEditor({ kind: "room" })}>{text("Nieuwe kamer", "New room")}</Button><Button onClick={() => setEditor({ kind: "group" })}>{text("Nieuwe groep", "New group")}</Button></>}
     />
     {editor ? (
-      <Card className="inline-form">
+      <Card className="sheet">
         <CardHeader title={editor.item ? text("Indeling bewerken", "Edit organization") : editor.kind === "room" ? text("Kamer aanmaken", "Create room") : text("Groep aanmaken", "Create group")} description={editor.kind === "room" ? text("Gebruik een herkenbare fysieke locatie.", "Use a recognizable physical location.") : text("Selecteer apparaten en/of match dynamisch op tags.", "Select devices and/or match dynamically by tags.")} />
         <form onSubmit={submit}>
           <div className="form-grid form-grid--two"><Field label={text("Naam", "Name")}><Input name="name" required autoFocus defaultValue={editor.item?.name ?? ""} placeholder={editor.kind === "room" ? text("Bijvoorbeeld Werkplek", "For example Workspace") : text("Bijvoorbeeld Bureauverlichting", "For example Desk lights")} /></Field><Field label={text("Omschrijving", "Description")}><Input name="description" defaultValue={editor.item?.description ?? ""} /></Field></div>
@@ -115,17 +118,15 @@ export function SpacesPage() {
       </Card>
     ) : null}
     {error ? <ErrorPanel error={error} retry={() => void Promise.all([rooms.refetch(), groups.refetch(), devices.refetch()])} /> : null}
-    <section className="section-block">
-      <div className="section-heading"><div><h2>{text("Kamers", "Rooms")}</h2><p>{text("Fysieke locaties voor snelle selectie en overzicht.", "Physical locations for quick selection and overview.")}</p></div></div>
-      {rooms.isLoading ? <LoadingGrid /> : rooms.data?.length ? <div className="grid grid--cards">{rooms.data.map((room, index) => <Card key={room.id} className="space-card"><span className={`space-card__icon space-card__icon--${index % 4}`}><DoorOpen size={21} /></span><div className="space-card__content"><h3>{room.name}</h3><p>{room.description || text(`${room.device_count} apparaten`, `${room.device_count} devices`)}</p></div><div className="card-actions"><Button variant="ghost" title={text("Bewerken", "Edit")} onClick={() => setEditor({ kind: "room", item: room })}><Pencil size={15} /></Button><Button variant="ghost" title={text("Verwijderen", "Delete")} onClick={() => setDeleteTarget({ kind: "room", id: room.id, name: room.name })}><Trash2 size={15} /></Button></div></Card>)}</div> : <EmptyState icon={DoorOpen} title={text("Nog geen kamers", "No rooms yet")} description={text("Maak je eerste fysieke locatie aan.", "Create your first physical location.")} />}
-    </section>
-    <section className="section-block">
-      <div className="section-heading"><div><h2>{text("Logische groepen", "Logical groups")}</h2><p>{text("Combineer apparaten over kamers en connectoren heen.", "Combine devices across rooms and connectors.")}</p></div></div>
-      {groups.isLoading ? <LoadingGrid /> : groups.data?.length ? <div className="grid grid--cards">{groups.data.map((group, index) => <Card key={group.id} className="space-card"><span className={`space-card__icon space-card__icon--${(index + 1) % 4}`}><Users size={21} /></span><div className="space-card__content"><h3>{group.name}</h3><p>{text(`${group.device_count} apparaten`, `${group.device_count} devices`)}{group.dynamic_query?.tags?.length ? ` · ${group.dynamic_query.tags.join(", ")}` : ""}</p></div><div className="card-actions"><Button variant="ghost" title={text("Groep bedienen", "Control group")} onClick={() => setControlGroup(group)}><Palette size={15} /></Button><Button variant="ghost" title={text("Alles uit", "All off")} onClick={() => groupState.mutate({ id: group.id, state: { power: false } })}><Power size={15} /></Button><Button variant="ghost" title={text("Bewerken", "Edit")} busy={loadGroup.isPending} onClick={() => loadGroup.mutate(group.id)}><Pencil size={15} /></Button><Button variant="ghost" title={text("Verwijderen", "Delete")} onClick={() => setDeleteTarget({ kind: "group", id: group.id, name: group.name })}><Trash2 size={15} /></Button></div></Card>)}</div> : <EmptyState icon={Boxes} title={text("Nog geen groepen", "No groups yet")} description={text("Maak een groep om meerdere apparaten tegelijk te bedienen.", "Create a group to control multiple devices together.")} />}
-    </section>
+    <Section title={text("Kamers", "Rooms")} meta={rooms.data?.length ? plural(rooms.data.length, "kamer", "kamers") : undefined}>
+      {rooms.isLoading ? <LoadingGrid /> : rooms.data?.length ? <div className="space-list">{rooms.data.map((room) => { const members = roomMembers(room.id); return <div key={room.id} className="space-row"><div className="space-row__name"><strong className="truncate">{room.name}</strong><span className="truncate">{room.description || plural(room.device_count, "apparaat", "apparaten")}</span></div><div className="space-row__members">{members.length ? <Leds colors={members.flatMap((device) => ledColors(device.online ? device.state : undefined, Math.min(device.led_count, 40)))} haze={false} /> : null}<span className="truncate">{members.length ? members.map(deviceLabel).join(", ") : "Nog geen apparaten toegewezen"}</span></div><div className="row-actions"><Menu label={text("Meer", "More")} name={text(`Meer acties voor ${room.name}`, `More actions for ${room.name}`)}><MenuItem onClick={() => setEditor({ kind: "room", item: room })}>{text("Bewerken", "Edit")}</MenuItem><MenuItem danger onClick={() => setDeleteTarget({ kind: "room", id: room.id, name: room.name })}>{text("Verwijderen", "Delete")}</MenuItem></Menu></div></div>; })}</div> : <EmptyState title={text("Nog geen kamers", "No rooms yet")} description={text("Maak je eerste fysieke locatie aan.", "Create your first physical location.")} />}
+    </Section>
+    <Section title={text("Groepen", "Logical groups")} meta={groups.data?.length ? plural(groups.data.length, "groep", "groepen") : undefined}>
+      {groups.isLoading ? <LoadingGrid /> : groups.data?.length ? <div className="space-list">{groups.data.map((group) => <div key={group.id} className="space-row"><div className="space-row__name"><strong className="truncate">{group.name}</strong><span className="truncate">{group.description || (group.dynamic_query ? text("volgt tags", "dynamic by tags") : text("vaste selectie", "static selection"))}</span></div><div className="space-row__members"><span className="num">{plural(group.device_count, "apparaat", "apparaten")}</span>{group.dynamic_query?.tags?.length ? <span className="truncate mono">{group.dynamic_query.match === "any" ? "één van" : "alle"}: {group.dynamic_query.tags.join(", ")}</span> : null}</div><div className="row-actions"><Button variant="secondary" onClick={() => setControlGroup(group)}>{text("Licht instellen", "Set light")}</Button><Menu label={text("Meer", "More")} name={text(`Meer acties voor ${group.name}`, `More actions for ${group.name}`)}><MenuItem onClick={() => groupState.mutate({ id: group.id, state: { power: false } })}>{text("Uitschakelen", "Turn off")}</MenuItem><MenuItem onClick={() => loadGroup.mutate(group.id)}>{text("Bewerken", "Edit")}</MenuItem><MenuItem danger onClick={() => setDeleteTarget({ kind: "group", id: group.id, name: group.name })}>{text("Verwijderen", "Delete")}</MenuItem></Menu></div></div>)}</div> : <EmptyState title={text("Nog geen groepen", "No groups yet")} description={text("Maak een groep om meerdere apparaten tegelijk te bedienen.", "Create a group to control multiple devices together.")} />}
+    </Section>
     <ConfirmDialog open={Boolean(deleteTarget)} title={text("Indeling verwijderen?", "Delete organization?")} description={text(`“${deleteTarget?.name ?? ""}” wordt verwijderd. Apparaten zelf blijven behouden.`, `“${deleteTarget?.name ?? ""}” will be deleted. Devices themselves are preserved.`)} confirmLabel={text("Verwijderen", "Delete")} danger busy={remove.isPending} onClose={() => setDeleteTarget(null)} onConfirm={() => deleteTarget && remove.mutate(deleteTarget)} />
     <ConfirmDialog open={Boolean(controlGroup)} title={text("Groep bedienen", "Control group")} description={text(`Pas kleur en helderheid toe op alle geschikte apparaten in “${controlGroup?.name ?? ""}”.`, `Apply color and brightness to all capable devices in “${controlGroup?.name ?? ""}”.`)} confirmLabel={text("Toepassen", "Apply")} busy={groupState.isPending} confirmDisabled={!/^#[0-9a-f]{6}$/i.test(groupColor)} onClose={() => setControlGroup(null)} onConfirm={() => controlGroup && groupState.mutate({ id: controlGroup.id, state: { power: true, colors: [hexToColor(groupColor)], brightness: groupBrightness } })}>
-      <div className="dialog-form"><Field label={text("Kleur", "Color")}><div className="large-color"><input type="color" value={groupColor} onChange={(event) => setGroupColor(event.target.value)} /><Input value={groupColor.toUpperCase()} onChange={(event) => setGroupColor(event.target.value)} /></div></Field><Field label={text(`Helderheid · ${groupBrightness}%`, `Brightness · ${groupBrightness}%`)}><input className="range" type="range" min="0" max="100" value={groupBrightness} onChange={(event) => setGroupBrightness(Number(event.target.value))} /></Field></div>
+      <div className="dialog-form"><Field label={text("Kleur", "Color")}><div className="large-color"><input type="color" value={groupColor} onChange={(event) => setGroupColor(event.target.value)} /><Input value={groupColor.toUpperCase()} onChange={(event) => setGroupColor(event.target.value)} /></div></Field><Field label={text(`Helderheid ${groupBrightness}%`, `Brightness ${groupBrightness}%`)}><input className="range" type="range" min="0" max="100" value={groupBrightness} onChange={(event) => setGroupBrightness(Number(event.target.value))} /></Field></div>
     </ConfirmDialog>
   </>;
 }

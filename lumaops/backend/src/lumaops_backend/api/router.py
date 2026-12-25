@@ -10,8 +10,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.responses import Response as RawResponse
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..application import AppContext
@@ -19,6 +19,7 @@ from ..connectors.base import DeviceCapabilities, DeviceState
 from ..connectors.openrgb.adapter import OpenRGBAdapter
 from ..database import utc_now
 from ..errors import ConflictError, NotFoundError
+from ..oidc import FLOW_COOKIE, FLOW_COOKIE_PATH, FLOW_MAX_AGE, OidcFailure, safe_return_path
 from ..repository import row_to_dict
 from ..schemas import (
     AutomationCreate,
@@ -74,13 +75,98 @@ def actor(request: Request, app: Annotated[AppContext, Depends(context)]) -> str
 @api.get("/auth/status")
 def auth_status(request: Request, app: Annotated[AppContext, Depends(context)]) -> dict[str, Any]:
     authenticated = not app.settings.auth_enabled
+    user: str | None = None
     if app.settings.auth_enabled:
         try:
-            app.auth.require(request)
+            user = app.auth.require(request)
             authenticated = True
         except Exception:
             authenticated = False
-    return {"auth_enabled": app.settings.auth_enabled, "authenticated": authenticated}
+    return {
+        "auth_enabled": app.settings.auth_enabled,
+        "authenticated": authenticated,
+        "user": user,
+        "sso": {"enabled": app.oidc.enabled, "provider": app.settings.oidc_provider_name}
+        if app.settings.auth_enabled
+        else {"enabled": False, "provider": None},
+    }
+
+
+def _sso_redirect(target: str, *, clear_flow: bool = True) -> RedirectResponse:
+    response = RedirectResponse(target, status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    if clear_flow:
+        response.delete_cookie(FLOW_COOKIE, path=FLOW_COOKIE_PATH)
+    return response
+
+
+@api.get("/auth/oidc/start")
+async def oidc_start(
+    app: Annotated[AppContext, Depends(context)],
+    next_path: Annotated[str | None, Query(alias="next")] = None,
+) -> RedirectResponse:
+    if not app.oidc.enabled:
+        return _sso_redirect("/?aanmelden=uitgeschakeld")
+    try:
+        url, flow = await app.oidc.authorization_url(safe_return_path(next_path))
+    except OidcFailure as failure:
+        return _sso_redirect(f"/?aanmelden={failure.code}")
+    response = _sso_redirect(url, clear_flow=False)
+    response.set_cookie(
+        FLOW_COOKIE,
+        flow,
+        max_age=FLOW_MAX_AGE,
+        httponly=True,
+        secure=app.settings.secure_cookies,
+        samesite="lax",  # must survive the top-level redirect back from the provider
+        path=FLOW_COOKIE_PATH,
+    )
+    return response
+
+
+@api.get("/auth/oidc/callback")
+async def oidc_callback(
+    request: Request,
+    app: Annotated[AppContext, Depends(context)],
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+) -> RedirectResponse:
+    if not app.oidc.enabled:
+        return _sso_redirect("/?aanmelden=uitgeschakeld")
+    reason = "geannuleerd" if error else "mislukt"
+    detail = f"provider meldde {error[:64]}" if error else ""
+    try:
+        if error:
+            raise OidcFailure(reason, detail)
+        flow = app.oidc.read_flow(request.cookies.get(FLOW_COOKIE), state)
+        if not code:
+            raise OidcFailure("mislukt", "Geen autorisatiecode ontvangen")
+        identity = await app.oidc.complete(code, flow)
+    except OidcFailure as failure:
+        app.repository.audit(
+            request_id=request.state.request_id,
+            actor="anonymous",
+            action="auth.sso_login",
+            resource_type="session",
+            resource_id=None,
+            outcome="denied" if failure.code == "geweigerd" else "failed",
+            detail={"reason": failure.code, "detail": failure.detail[:200]},
+        )
+        return _sso_redirect(f"/?aanmelden={failure.code}")
+    subject = f"oidc:{identity.username}"
+    response = _sso_redirect(safe_return_path(str(flow.get("next", "/"))))
+    app.auth.start_session(subject, response)
+    app.repository.audit(
+        request_id=request.state.request_id,
+        actor=subject,
+        action="auth.sso_login",
+        resource_type="session",
+        resource_id=None,
+        outcome="succeeded",
+        detail={"provider": app.settings.oidc_provider_name, "name": identity.name[:120]},
+    )
+    return response
 
 
 @api.post("/auth/login")
