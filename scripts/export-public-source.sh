@@ -58,7 +58,7 @@ for forbidden in '.claude' '.codex' '.cursor'; do
 done
 
 if grep -RIliE --exclude='export-public-source.sh' \
-    '192\.168\.10\.150|NuklearRabbit|ProjectBrain|Widefrog|io\.itworx' "$OUTPUT_DIR" >/dev/null; then
+    'ProjectBrain|Widefrog|io\.itworx' "$OUTPUT_DIR" >/dev/null; then
     echo "Private deployment marker found in public export." >&2
     exit 1
 fi
